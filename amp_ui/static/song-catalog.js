@@ -33,6 +33,30 @@
         var bag = root.SamSongData || {};
         return bag["sams-neo-classical"];
       }
+    },
+    {
+      id: "glass-observatory",
+      title: "Glass Observatory",
+      songType: "prog rock",
+      load: function () {
+        if (typeof module === "object" && module.exports) {
+          return require("./songs/glass-observatory.js");
+        }
+        var bag = root.SamSongData || {};
+        return bag["glass-observatory"];
+      }
+    },
+    {
+      id: "seven-gates",
+      title: "Seven Gates",
+      songType: "prog rock",
+      load: function () {
+        if (typeof module === "object" && module.exports) {
+          return require("./songs/seven-gates.js");
+        }
+        var bag = root.SamSongData || {};
+        return bag["seven-gates"];
+      }
     }
   ];
 
