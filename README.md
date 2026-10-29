@@ -113,10 +113,19 @@ When you visit this site, you're experiencing vibe coding in action:
 
 ## Guitar amp
 
-The browser amp is a local control panel for the guitar engine. From the repo root:
+Install on another Linux computer from this folder (PortAudio, ALSA, PipeWire tools, and the Python package):
 
 ```bash
-python3 -m amp_ui
+./install.sh
+.venv/bin/samsounds-amp
+```
+
+Open http://127.0.0.1:8790/ on that machine. The same steps are in [docs/linux-install.md](docs/linux-install.md).
+
+The browser amp is a local control panel for the guitar engine. From the repo root, after `./install.sh`:
+
+```bash
+.venv/bin/python -m amp_ui
 ```
 
 Open http://127.0.0.1:8790/ on the same machine. **Amp** is the tuner, presets, knobs, and touchpad. **Practice** plays an original backing loop (or a file from your computer) while the guitar still runs through the amp, and shows the key, the chords, scales that fit, and a fretboard. The library includes blues, rock, pop, funk, house, hard rock, strings, bluegrass, and an ambient lydian vamp, with a style filter on the track list.

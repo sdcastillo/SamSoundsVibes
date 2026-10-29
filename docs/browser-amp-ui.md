@@ -11,24 +11,34 @@ Local web control panel for `direct_alsa_guitar_amp_fast.py` — same DSP engine
 
 ## Install
 
-On Kali, Debian, Ubuntu, and other **PEP 668** systems, do not use bare `pip install` against system Python. Use the project virtualenv instead:
+On Kali, Debian, Ubuntu, and other **PEP 668** systems, do not use bare `pip install` against system Python. From the repo root, one command installs system packages (PortAudio, ALSA, PipeWire `pw-cat`, `pactl`) and the Python package into `.venv`:
 
 ```bash
-sudo apt install -y python3-venv libportaudio2
-bash scripts/install-linux.sh
+./install.sh
 ```
 
-That creates `.venv` in the repo and installs `requirements-amp-ui.txt` plus optional `requirements-amp-ui-fast.txt` (numba) when a wheel is available for your Python version.
+`install.sh` uses `sudo` for those system packages, then installs the pins in `requirements-amp-ui.lock` (they match `requirements-amp-ui.txt`, including `python-multipart`). It also installs optional `requirements-amp-ui-fast.txt` (numba) when a wheel is available. The amp still runs without numba.
+
+Already have the system packages:
+
+```bash
+SKIP_SYSTEM=1 ./install.sh
+```
+
+`scripts/install-linux.sh` remains the venv-only installer (no `sudo`). It expects `python3-venv` and `libportaudio2` to be installed already.
 
 ## Run the UI
 
 From the **repo root** (must contain `guitar_amp_engine.py` and `amp_ui/`):
 
 ```bash
-bash scripts/start-amp-ui.sh
+./install.sh
+.venv/bin/samsounds-amp
+# or: .venv/bin/python -m amp_ui
+# or: bash scripts/start-amp-ui.sh
 ```
 
-The start script creates or reuses `.venv`, installs missing deps there, then runs the server. No manual `pip install` on system Python is required.
+`libportaudio2` is required or the server exits immediately. `./install.sh` installs it. The start script reuses `.venv` when `./install.sh` has already synced it, and otherwise installs missing deps there. No manual `pip install` on system Python is required.
 
 Open **http://127.0.0.1:8790/** in a browser **on the same machine** while the terminal stays open.
 
