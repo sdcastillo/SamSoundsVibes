@@ -535,8 +535,9 @@
       if (titleEl) titleEl.textContent = SONG_DATA.title + " — " + (SONG_DATA.subtitle || SONG_DATA.songType || "Song Studio");
       if (subEl) subEl.textContent = SONG_DATA.subtitle || "";
       if (ledeEl) {
-        ledeEl.textContent =
-          SONG_DATA.songType === "neo-classical"
+        ledeEl.textContent = SONG_DATA.lede
+          ? SONG_DATA.lede
+          : SONG_DATA.songType === "neo-classical"
             ? "Harmonic minor themes with classical arpeggios and a high-gain lead solo. Pick a part, load its tone, and record over the lighter neo-classical drum grooves."
             : "Fast cars racing down the shoreline at sunset. Select any part below to view its notation, guitar tab, and lyrics, load its amp tone, toggle the Down-Octave button so your guitar sounds like a bass, and record your takes over the metal drum machine.";
       }
@@ -559,6 +560,13 @@
       }
       var bpmOut = $("song-bpm-out");
       if (bpmOut) bpmOut.textContent = SONG_DATA.bpm + " BPM";
+      document.querySelectorAll("#song-part-tabs [data-part]").forEach(function (btn) {
+        var part = SONG_DATA.parts[btn.dataset.part];
+        if (!part) return;
+        var spans = btn.querySelectorAll("span");
+        if (spans[0] && part.title) spans[0].textContent = part.title;
+        if (spans[1] && part.subtitle) spans[1].textContent = part.subtitle;
+      });
     }
 
     function renderSectionButtons() {
