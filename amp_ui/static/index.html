@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="keywords" content="artificial intelligence, superintelligence, SI">
   <title>Guitar Amp | SamSoundsVibes</title>
-  <link rel="stylesheet" href="static/app.css?v=theme4">
+  <link rel="stylesheet" href="static/app.css?v=smartpickup1">
   <link rel="stylesheet" href="static/practice.css?v=theme4">
   <link rel="stylesheet" href="static/staff-lab.css?v=theme4">
-  <link rel="stylesheet" href="static/song-studio.css?v=theme4">
+  <link rel="stylesheet" href="static/song-studio.css?v=scroll1">
 </head>
 <body>
   <main>
@@ -257,6 +257,13 @@
       <div class="control" data-param="wah_mix">
         <div class="control-head"><span>Wah mix</span><output id="out-wah_mix">0.00</output></div>
         <input type="range" id="wah_mix" min="0" max="1" step="0.01" value="0">
+      </div>
+      <div class="control" data-param="smart_pickup">
+        <div class="control-head"><span>Smart pickup</span><output id="out-smart_pickup">0.00</output></div>
+        <button type="button" class="octave-down-btn" id="smart_pickup-btn" aria-pressed="false">Smart pickup: OFF</button>
+        <input type="range" id="smart_pickup" min="0" max="1" step="1" value="0" hidden>
+        <p class="pickup-hint">Scream, pick scrape, or 24th-fret high E = high gain. Open low E = clean.</p>
+        <p class="pickup-readout" id="pickup-readout">—</p>
       </div>
       <div class="control" data-param="autowah">
         <div class="control-head"><span>Wah Wah</span><output id="out-autowah">0.00</output></div>
@@ -579,10 +586,14 @@
           <input type="checkbox" id="song-high-contrast" autocomplete="off">
           <span>High-contrast notation</span>
         </label>
+        <label class="song-contrast-toggle">
+          <input type="checkbox" id="song-follow-playhead" autocomplete="off" checked>
+          <span>Follow playhead</span>
+        </label>
         <span id="song-live-score" class="song-live-score" aria-live="polite"></span>
       </div>
 
-      <div class="song-live-stack">
+      <div class="song-live-stack song-score-scroll" id="song-score-scroll">
         <div class="song-stage song-stage-notation">
           <h3 class="song-stage-label">Notation</h3>
           <svg id="song-staff-svg" class="song-staff-svg" role="img" aria-label="Song staff notation with play-along cursor"></svg>
@@ -625,14 +636,15 @@
   </main>
   <script src="static/practice-theory.js?v=theme4"></script>
   <script src="static/staff-core.js?v=theme4"></script>
-  <script src="static/app.js?v=autowah1"></script>
+  <script src="static/app.js?v=smartpickup1"></script>
   <script src="static/staff-lab.js?v=theme4"></script>
   <script src="static/practice.js?v=theme4"></script>
   <script src="static/song-midi.js?v=theme4"></script>
-  <script src="static/songs/sunrise-redline.js?v=neo1"></script>
-  <script src="static/songs/sams-neo-classical.js?v=neo1"></script>
-  <script src="static/song-catalog.js?v=neo1"></script>
-  <script src="static/song-studio.js?v=neo1"></script>
+  <script src="static/songs/sunrise-redline.js?v=neo2"></script>
+  <script src="static/songs/sams-neo-classical.js?v=neo2"></script>
+  <script src="static/song-catalog.js?v=neo2"></script>
+  <script src="static/song-form.js?v=scroll1"></script>
+  <script src="static/song-studio.js?v=scroll1"></script>
 <style>
 #google_translate_element{position:fixed;bottom:12px;right:12px;z-index:1000;font-size:13px;line-height:1.2;max-width:240px}
 @media (max-width:600px){#google_translate_element{bottom:8px;right:8px;font-size:11px;max-width:160px;transform:scale(0.85);transform-origin:bottom right}}

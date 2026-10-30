@@ -12,11 +12,20 @@
     id: "sams-neo-classical",
     title: "Sam's Neo-Classical",
     songType: "neo-classical",
-    subtitle: "A Harmonic Minor — classical arpeggios & high-gain shred lead",
+    subtitle: "A Harmonic Minor — 2-minute form, looping beds, empty solo hole",
     key: "A harmonic minor",
     bpm: 120,
     meter: [4, 4],
-    bars: 12,
+    /* 12-bar cycle Sam already recorded, tiled to a 60-bar / ~2 min form. */
+    cycleBars: 12,
+    bars: 60,
+    emptySolo: {
+      id: "your-solo",
+      startBar: 24,
+      endBar: 36,
+      muteParts: ["lead"],
+      restParts: ["lead", "vocals"]
+    },
     chords: [
       "Am", "C", "Dm", "E",
       "Am", "F", "E", "Am",
@@ -25,12 +34,12 @@
     sections: [
       {
         id: "all",
-        label: "Full Song (Bars 1–12)",
-        shortLabel: "Full Song (1–12)",
+        label: "Full Song (Bars 1–60, ~2 min)",
+        shortLabel: "Full Song (1–60)",
         startBar: 0,
-        endBar: 12,
+        endBar: 60,
         drumPattern: "theme",
-        description: "Complete neo-classical piece: Theme → Variation → Lead Solo."
+        description: "Five 12-bar cycles at 120 BPM: written passes, an empty solo hole, then recap. Beds loop; lead is tacet in Your Solo."
       },
       {
         id: "theme",
@@ -52,12 +61,40 @@
       },
       {
         id: "solo",
-        label: "3 · Solo: High-Gain Lead (Bars 9–12)",
-        shortLabel: "Solo (9–12)",
+        label: "3 · Written Solo: High-Gain Lead (Bars 9–12)",
+        shortLabel: "Written Solo (9–12)",
         startBar: 8,
         endBar: 12,
         drumPattern: "solo",
         description: "Melodic minor shred with bends, slides, and 16th-note bursts."
+      },
+      {
+        id: "pass-2",
+        label: "4 · Second Pass (Bars 13–24)",
+        shortLabel: "Pass 2 (13–24)",
+        startBar: 12,
+        endBar: 24,
+        drumPattern: "theme",
+        description: "The 12-bar cycle again — rhythm, lead, bass, and drums loop."
+      },
+      {
+        id: "your-solo",
+        label: "5 · Your Solo — empty hole (Bars 25–36)",
+        shortLabel: "Your Solo (25–36)",
+        startBar: 24,
+        endBar: 36,
+        drumPattern: "theme",
+        emptyLead: true,
+        description: "Lead is silent. Rhythm, bass, and drums keep looping the 12-bar cycle so Sam can record another solo."
+      },
+      {
+        id: "recap",
+        label: "6 · Recap (Bars 37–60)",
+        shortLabel: "Recap (37–60)",
+        startBar: 36,
+        endBar: 60,
+        drumPattern: "theme",
+        description: "Two more written 12-bar cycles to close the 2-minute form."
       }
     ],
 
@@ -104,7 +141,7 @@
         id: "lead",
         number: "2",
         title: "2) Lead Guitar + Solo",
-        subtitle: "Harmonic-minor melody, bends & slides (Bars 9–12 shred)",
+        subtitle: "Harmonic-minor melody & shred; tacet in Your Solo (25–36)",
         octaveDown: false,
         tone: {
           slot: 7,
@@ -123,7 +160,7 @@
             octave_down: 0.0
           }
         },
-        tip: "Bars 1–8 sing the theme an octave up; Bars 9–12 use bN and sN techniques for neo-classical voice-leading.",
+        tip: "Bars 1–8 sing the theme an octave up; Bars 9–12 use bN and sN techniques. Bars 25–36 are empty — record another solo over the looping beds.",
         tab: [
           "e8e G9e A10e B10e B10e A10e G9e e8e",
           "B8e B10e D11e e12e e12e D11e B10e B8e",
@@ -275,12 +312,22 @@
             ]
           },
           {
-            section: "Solo (Bars 9–12)",
+            section: "Written Solo (Bars 9–12)",
             chords: "Am · G · F · E",
             lines: [
               {
                 words: "Shred the night with steel — Neo-classical Sam!",
                 notes: "E5 D5 C5 · B4 A4 · G4 E4 · A4"
+              }
+            ]
+          },
+          {
+            section: "Your Solo (Bars 25–36)",
+            chords: "Am · C · Dm · E · Am · F · E · Am · F · Dm · E · Am",
+            lines: [
+              {
+                words: "(empty — record your solo here)",
+                notes: "rhythm / bass / drums loop; lead tacet"
               }
             ]
           }

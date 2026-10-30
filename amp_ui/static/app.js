@@ -1,5 +1,5 @@
 (function () {
-  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix"];
+  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "smart_pickup", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix"];
   let toneExtra = { low_cut: 80, high_cut: 8000, preset: "" };
   let presetCatalog = [];
   const runState = document.querySelector("#run-state");
@@ -72,6 +72,8 @@
       syncOctaveButtons(Number(params.octave_down) >= 0.5);
     }
     if (params.autowah !== undefined) syncAutowah(Number(params.autowah) >= 0.5);
+    if (params.smart_pickup !== undefined) syncSmartPickup(Number(params.smart_pickup) >= 0.5);
+    applyPickupReadout();
   }
 
   function syncOctaveButtons(on) {
@@ -122,6 +124,47 @@
     autowahBtn.addEventListener("click", function () {
       setAutowah(autowahBtn.getAttribute("aria-pressed") !== "true");
     });
+  }
+
+
+  function syncSmartPickup(on) {
+    const btn = document.getElementById("smart_pickup-btn");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = "Smart pickup: " + (on ? "ON" : "OFF");
+  }
+
+  function setSmartPickup(on) {
+    const el = document.querySelector("#smart_pickup");
+    if (el) el.value = on ? "1" : "0";
+    const label = document.querySelector("#out-smart_pickup");
+    if (label) label.textContent = formatParam("smart_pickup", on ? 1 : 0);
+    syncSmartPickup(on);
+    applyPickupReadout();
+    clearTimeout(paramTimer);
+    paramTimer = setTimeout(pushParams, 30);
+  }
+
+  const smartPickupBtn = document.getElementById("smart_pickup-btn");
+  if (smartPickupBtn) {
+    smartPickupBtn.addEventListener("click", function () {
+      setSmartPickup(smartPickupBtn.getAttribute("aria-pressed") !== "true");
+    });
+  }
+
+  function applyPickupReadout(meters) {
+    const el = document.querySelector("#pickup-readout");
+    if (!el) return;
+    const toggle = document.querySelector("#smart_pickup");
+    const enabled = toggle && Number(toggle.value) >= 0.5;
+    if (!enabled) {
+      el.textContent = "—";
+      return;
+    }
+    const mode = meters && meters.pickup !== undefined ? Number(meters.pickup) : 0;
+    if (mode >= 1.5) el.textContent = "High gain";
+    else if (mode >= 0.5) el.textContent = "Clean";
+    else el.textContent = "Listening";
   }
 
   let tunerCents = 0;
@@ -179,6 +222,7 @@
   function applyMeters(meters) {
     if (!meters) {
       clearLevels();
+      applyPickupReadout(null);
       return;
     }
     ["mic", "inst", "gate", "out"].forEach(function (key) {
@@ -343,6 +387,10 @@
       }
       if (name === "autowah") {
         syncAutowah(parseFloat(el.value) >= 0.5);
+      }
+      if (name === "smart_pickup") {
+        syncSmartPickup(parseFloat(el.value) >= 0.5);
+        applyPickupReadout();
       }
       clearTimeout(paramTimer);
       paramTimer = setTimeout(pushParams, 80);

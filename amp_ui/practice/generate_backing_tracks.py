@@ -540,6 +540,127 @@ def _swell(n: int) -> np.ndarray:
     return np.sin(np.linspace(0.0, np.pi, n))
 
 
+_PIANO_PARTIALS = ((1, 1.0), (2, 0.42), (3, 0.16), (4, 0.08), (5, 0.035), (6, 0.015))
+
+
+def _piano_hit(midi: int, n: int, sr: int, velocity: float) -> np.ndarray:
+    """Hammered piano tone. Partials are slightly stretched, and nothing is added below the written note."""
+    freq = midi_to_hz(int(midi))
+    t = np.arange(n) / sr
+    sig = np.zeros(n)
+    for harmonic, gain in _PIANO_PARTIALS:
+        stretch = 1.0 + 0.00012 * harmonic * harmonic
+        sig += gain * np.sin(2.0 * np.pi * freq * harmonic * stretch * t)
+    attack = 0.0032 if midi < 55 else 0.0016
+    decay = 1.15 + max(0, 70 - int(midi)) * 0.04
+    env = _exp_env(n, sr, attack, decay)
+    hammer = np.exp(-t * 220.0) * np.sin(2.0 * np.pi * min(freq * 6.0, 3800.0) * t)
+    return (np.tanh(sig * 0.42) * env + hammer * 0.08) * float(velocity)
+
+
+def _piano_pattern(track_id: str) -> str:
+    if "moonlight" in track_id:
+        return "triplets"
+    if "bach" in track_id:
+        return "prelude"
+    if "mozart" in track_id:
+        return "alberti"
+    if "chopin-prelude" in track_id:
+        return "chorale"
+    if "nocturne" in track_id:
+        return "nocturne"
+    if "clair" in track_id or "debussy" in track_id:
+        return "rolled"
+    return "arpeggio"
+
+
+def _piano_events(pattern: str, symbol: str) -> list[tuple[float, int, float, float, float]]:
+    """(beat, midi, length in beats, velocity, pan). Left hand stays at C3 or above."""
+    right = _chord_midis(symbol, 64)
+    left = _root_midi(symbol, 48)
+    events: list[tuple[float, int, float, float, float]] = []
+    if pattern == "triplets":
+        events.append((0.0, left, 2.4, 0.42, -0.28))
+        order = right + list(reversed(right[1:-1] or right[:1]))
+        for step in range(12):
+            midi = order[step % len(order)]
+            if step % 6 >= 3:
+                midi += 12
+            events.append((step / 3.0, midi, 0.85, 0.4, 0.18))
+        return events
+    if pattern == "prelude":
+        low = _root_midi(symbol, 52)
+        stack = [low, low + 7, right[0], right[-1] + 12]
+        for step in range(16):
+            pan = -0.12 if step % 4 < 2 else 0.22
+            events.append((step / 4.0, stack[step % 4], 0.32, 0.46, pan))
+        return events
+    if pattern == "alberti":
+        root = _root_midi(symbol, 60)
+        third = right[1] if len(right) > 1 else right[0]
+        fifth = right[-1]
+        shape = [root, fifth, third, fifth]
+        events.append((0.0, left, 1.5, 0.34, -0.32))
+        events.append((2.0, left, 1.5, 0.28, -0.32))
+        for step in range(8):
+            events.append((step / 2.0, shape[step % 4], 0.4, 0.46, 0.12))
+        return events
+    if pattern == "chorale":
+        mids = _chord_midis(symbol, 55)
+        for beat_at in (0.0, 2.0):
+            for midi in mids:
+                events.append((beat_at, midi, 1.7, 0.34, -0.06))
+            events.append((beat_at, mids[-1] + 12, 1.7, 0.26, 0.22))
+        return events
+    if pattern == "nocturne":
+        events.append((0.0, left, 3.0, 0.36, -0.3))
+        for index, midi in enumerate(right):
+            events.append((1.0 + index * 0.55, midi + 12, 1.5, 0.4, 0.22))
+        return events
+    if pattern == "rolled":
+        roll = _chord_midis(symbol, 57)
+        roll = roll + [roll[-1] + 12]
+        for index, midi in enumerate(roll):
+            events.append((index * 0.55, midi, 2.8, 0.34, -0.16 + 0.1 * index))
+        return events
+    events.append((0.0, left, 2.2, 0.34, -0.26))
+    for step in range(8):
+        midi = right[step % len(right)]
+        if step >= 4:
+            midi += 12
+        events.append((step / 2.0, midi, 0.85, 0.4, 0.16))
+    return events
+
+
+def _render_piano(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
+    del rng
+    progression = list(track["progression"])
+    bar_samples, beat, total = _timeline(float(track["bpm"]), len(progression), sr)
+    mix = np.zeros((total, 2), dtype=np.float64)
+    pattern = _piano_pattern(str(track.get("id") or ""))
+    for bar, symbol in enumerate(progression):
+        for beat_at, midi, length, velocity, pan in _piano_events(pattern, symbol):
+            n = max(1, int(length * beat))
+            note = _piano_hit(midi, n, sr, velocity)
+            place(mix, note, _at(bar, beat_at, bar_samples, beat), pan=pan, gain=1.0)
+    return _finish_audio(mix, sr, 0.012, 0.04)
+
+
+def _finish_audio(mix: np.ndarray, sr: int, fade_in: float, fade_out: float) -> np.ndarray:
+    peak = float(np.max(np.abs(mix))) if mix.size else 1.0
+    out = mix * (0.89 / peak) if peak > 1e-8 else mix.copy()
+    n_in = min(len(out), max(1, int(fade_in * sr)))
+    n_out = min(len(out), max(1, int(fade_out * sr)))
+    fade_in_env = np.linspace(0.0, 1.0, n_in)
+    fade_out_env = np.linspace(1.0, 0.0, n_out)
+    if out.ndim == 2:
+        fade_in_env = fade_in_env[:, None]
+        fade_out_env = fade_out_env[:, None]
+    out[:n_in] *= fade_in_env
+    out[-n_out:] *= fade_out_env
+    return out
+
+
 def _render_ambient(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
     del rng
     progression = list(track["progression"])
@@ -577,6 +698,7 @@ _STYLED = {
     "strings": _render_strings,
     "bluegrass": _render_bluegrass,
     "ambient": _render_ambient,
+    "piano": _render_piano,
 }
 
 

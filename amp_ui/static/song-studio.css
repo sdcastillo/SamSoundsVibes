@@ -337,6 +337,22 @@
   gap: 10px;
 }
 
+/* Tab (and notation) get their own viewport so a 60-bar form can follow
+   the playhead without stretching the page. If #song-score-scroll is given
+   overflow + a max-height, both stages share that one scroller instead. */
+.song-stage-notation,
+.song-stage-tab {
+  max-height: min(38vh, 420px);
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.song-studio.is-following-playhead .song-stage-notation,
+.song-studio.is-following-playhead .song-stage-tab {
+  scroll-behavior: auto;
+}
+
 .song-stage-label {
   margin: 0 0 6px;
   font-size: 0.82rem;

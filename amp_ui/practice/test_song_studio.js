@@ -89,6 +89,12 @@ Object.keys(pats).forEach(function (k) {
 });
 assert.ok(summary.drumHitCount > 200, "hard-coded drum timeline has many hits");
 assert.strictEqual(studio.SONG_DATA.id, "sunrise-redline", "song id is sunrise-redline");
+assert.strictEqual(studio.SONG_DATA.bars, 16, "Sunrise Redline form is still 16 bars");
+var sunriseMix = studio.songExportDurationSec(studio.SONG_DATA, "all");
+assert.ok(
+  Math.abs(sunriseMix - (16 * 4 * (60 / 132) + 1.5)) < 1e-9,
+  "Sunrise Redline full-mix length is unchanged"
+);
 
 /* Tones name real presets; IR files are only requested, never assumed */
 assert.strictEqual(studio.SONG_DATA.parts.rhythm.tone.name, "Revv Gen Red");

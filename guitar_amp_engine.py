@@ -63,8 +63,6 @@ def input_stream_channels(input_info):
             f"Device {input_info.get('name', '?')!r} reports no input channels."
         )
     name = str(input_info.get("name", "")).lower()
-    if "scarlett" in name and "solo" in name:
-        return 1
     return min(2, max_in)
 
 
@@ -285,7 +283,7 @@ def estimate_pitch(samples, rate):
         left[1:] = cumulative[-2::-1]
     right = cumulative[-1] - np.concatenate((np.zeros(1), cumulative[:-1]))
     nsdf = (2.0 * acf) / (left + right + 1e-12)
-    min_lag = max(2, int(rate / 1100.0))
+    min_lag = max(2, int(rate / 1400.0))
     max_lag = min(size - 2, int(rate / 70.0))
     if max_lag <= min_lag + 2:
         return None
@@ -335,6 +333,115 @@ def estimate_pitch(samples, rate):
         "string": string_index,
         "staff": staff_from_tuner(note_name, octave),
     }
+
+
+
+# Smart pickup is a gesture latch. Neck versus bridge cannot be read from one
+# analog cable, so brightness is not treated as pickup position.
+# High frets: C6 (MIDI 84, about the 20th fret on the high E) and above.
+# E2 is the open low E. Cents are how far the tuner already is from that note.
+SMART_PICKUP_HIGH_MIDI = 84
+SMART_PICKUP_CLEAN_MIDI = 40
+SMART_PICKUP_CENTS = 35.0
+SMART_PICKUP_HOLD_S = 0.200
+SMART_PICKUP_HIGH_CENTS = 50.0
+SMART_PICKUP_HIGH_HOLD_S = 0.080
+SMART_PICKUP_CLEAN_DRIVE = 2.0
+SMART_PICKUP_GAIN_DRIVE = 32.0
+SMART_PICKUP_TUNE_HOP = 2048
+_SCRAPE_RMS = 0.06
+_SCRAPE_FLATNESS = 0.62
+_SCRAPE_CREST = 6.0
+_SCREAM_PEAK = 0.04
+_SCREAM_RMS = 0.02
+_SCREAM_HIGH_HZ = 2000.0
+_SCREAM_HIGH_FRACTION = 0.55
+_SCREAM_CENTROID_HZ = 3000.0
+
+
+def smart_pickup_state():
+    return {"mode": None, "hold": None, "hold_s": 0.0}
+
+
+def smart_pickup_voicing(action):
+    """Drive and High Gain Solo for a latched gesture. None means leave the amp alone."""
+    if action == "gain":
+        return SMART_PICKUP_GAIN_DRIVE, 1.0
+    if action == "clean":
+        return SMART_PICKUP_CLEAN_DRIVE, 0.0
+    return None
+
+
+def smart_pickup_decision(state, *, scrape=False, scream=False, midi=None, cents=None, dt=0.0):
+    """Map one dry-signal observation to a latch action."""
+    mode = None if not state else state.get("mode")
+    hold = None if not state else state.get("hold")
+    hold_s = 0.0 if not state else float(state.get("hold_s") or 0.0)
+    if scrape or scream:
+        new_state = {"mode": "gain", "hold": None, "hold_s": 0.0}
+        return (None if mode == "gain" else "gain"), new_state
+    target = None
+    need = SMART_PICKUP_HOLD_S
+    if midi is not None and cents is not None:
+        note = int(midi)
+        offset = abs(float(cents))
+        if note >= SMART_PICKUP_HIGH_MIDI and offset <= SMART_PICKUP_HIGH_CENTS:
+            target = "gain"
+            need = SMART_PICKUP_HIGH_HOLD_S
+        elif note == SMART_PICKUP_CLEAN_MIDI and offset <= SMART_PICKUP_CENTS:
+            target = "clean"
+            need = SMART_PICKUP_HOLD_S
+    if target is None:
+        return None, {"mode": mode, "hold": None, "hold_s": 0.0}
+    if hold != target:
+        hold = target
+        hold_s = 0.0
+    hold_s += max(0.0, float(dt))
+    if hold_s + 1e-9 < need:
+        return None, {"mode": mode, "hold": hold, "hold_s": hold_s}
+    if mode == target:
+        return None, {"mode": mode, "hold": hold, "hold_s": hold_s}
+    return target, {"mode": target, "hold": hold, "hold_s": hold_s}
+
+
+def is_pick_scrape(frame):
+    samples = np.asarray(frame, dtype=np.float64)
+    if samples.size < 128:
+        return False
+    centered = samples - float(np.mean(samples))
+    rms = float(np.sqrt(np.mean(centered * centered)))
+    if rms < _SCRAPE_RMS:
+        return False
+    mag = np.abs(np.fft.rfft(centered * np.hanning(centered.size)))
+    if mag.size < 8:
+        return False
+    mag = np.maximum(mag[1:], 1e-20)
+    flatness = float(np.exp(np.mean(np.log(mag))) / np.mean(mag))
+    crest = float(np.max(mag) / np.mean(mag))
+    return flatness >= _SCRAPE_FLATNESS and crest <= _SCRAPE_CREST
+
+
+def is_scream(frame, rate):
+    samples = np.asarray(frame, dtype=np.float64)
+    if samples.size < 128 or not rate:
+        return False
+    centered = samples - float(np.mean(samples))
+    peak = float(np.max(np.abs(centered)))
+    rms = float(np.sqrt(np.mean(centered * centered)))
+    if peak < _SCREAM_PEAK and rms < _SCREAM_RMS:
+        return False
+    mag = np.abs(np.fft.rfft(centered * np.hanning(centered.size)))
+    if mag.size < 8:
+        return False
+    mag = mag[1:]
+    power = mag * mag
+    total = float(np.sum(power))
+    if total <= 0.0:
+        return False
+    freqs = np.fft.rfftfreq(centered.size, 1.0 / float(rate))[1:]
+    centroid = float(np.sum(freqs * power) / total)
+    high = float(np.sum(power[freqs >= _SCREAM_HIGH_HZ]))
+    return centroid >= _SCREAM_CENTROID_HZ or (high / total) >= _SCREAM_HIGH_FRACTION
 
 
 # 4x oversampling lowpass. Cutoff sits just under the original Nyquist so the
@@ -659,6 +766,8 @@ class FastAmp:
         aw_range=0.7,
         aw_q=5.0,
         aw_mix=0.8,
+        solo=0.0,
+        smart_pickup=0.0,
     ):
         self.rate = rate
         self.drive = drive
@@ -683,6 +792,10 @@ class FastAmp:
         self.aw_range = float(aw_range)
         self.aw_q = float(aw_q)
         self.aw_mix = float(aw_mix)
+        self.solo = float(solo or 0.0)
+        self.smart_pickup = float(smart_pickup or 0.0)
+        self._sp = smart_pickup_state()
+        self._tune_raw = None
         self._aw_env = 0.0
         self._aw_state = (np.float32(0.0),) * 4
         self._oct_lp1 = np.float32(0.0)
@@ -752,6 +865,7 @@ class FastAmp:
             "jitter_ms": 0.0,
             "jitter": 0.0,
             "pre": 0.0,
+            "pickup": 0.0,
         }
         self.pre_peak = 0.0
         self.cab_peak = 0.0
@@ -816,6 +930,16 @@ class FastAmp:
                 setattr(self, name, float(np.clip(float(kwargs[name]), 0.0, 1.0)))
         if "aw_q" in kwargs and kwargs["aw_q"] is not None:
             self.aw_q = float(np.clip(float(kwargs["aw_q"]), 1.0, 12.0))
+        was_listening = self.smart_pickup >= 0.5
+        if "smart_pickup" in kwargs and kwargs["smart_pickup"] is not None:
+            self.smart_pickup = float(np.clip(float(kwargs["smart_pickup"]), 0.0, 1.0))
+            now_listening = self.smart_pickup >= 0.5
+            if was_listening != now_listening:
+                self._sp["hold"] = None
+                self._sp["hold_s"] = 0.0
+                if not now_listening:
+                    self._sp["mode"] = None
+                    self.meters["pickup"] = 0.0
 
     def params_snapshot(self):
         return {
@@ -842,6 +966,7 @@ class FastAmp:
             "aw_range": self.aw_range,
             "aw_q": self.aw_q,
             "aw_mix": self.aw_mix,
+            "smart_pickup": self.smart_pickup,
         }
 
     def _cab_nfft(self, frames, kernel_len):
@@ -1230,6 +1355,7 @@ class FastAmp:
             if self._tune_hold <= 0:
                 self.tuner = _idle_tuner()
             return
+        self._tune_raw = found
         if self.octave_down >= 0.5:
             found = dict(found)
             found["midi"] = max(0, int(found["midi"]) - 12)
@@ -1239,6 +1365,42 @@ class FastAmp:
             found["octave_shifted"] = True
         self._tune_hold = int(0.35 * self.rate)
         self.tuner = found
+
+
+    def _update_smart_pickup(self, dry):
+        """Latch drive from a scream, a scrape, or a held target note."""
+        if self.smart_pickup < 0.5:
+            if self.meters.get("pickup"):
+                self.meters["pickup"] = 0.0
+            return
+        if dry.size == 0:
+            return
+        peak = float(np.max(np.abs(dry)))
+        action = None
+        if is_scream(dry, self.rate):
+            action, self._sp = smart_pickup_decision(self._sp, scream=True)
+        elif peak >= 0.08 and is_pick_scrape(dry):
+            action, self._sp = smart_pickup_decision(self._sp, scrape=True)
+        elif peak < 0.012:
+            action, self._sp = smart_pickup_decision(self._sp, midi=None, cents=None, dt=0.0)
+        else:
+            raw = getattr(self, "_tune_raw", None) or self.tuner
+            if raw and raw.get("active"):
+                action, self._sp = smart_pickup_decision(
+                    self._sp,
+                    midi=int(raw["midi"]),
+                    cents=float(raw["cents"]),
+                    dt=float(dry.size) / float(self.rate),
+                )
+            else:
+                action, self._sp = smart_pickup_decision(self._sp, midi=None, cents=None, dt=0.0)
+        voicing = smart_pickup_voicing(action)
+        if voicing is not None:
+            self.drive = voicing[0]
+            if hasattr(self, "solo"):
+                self.solo = voicing[1]
+        mode = self._sp.get("mode")
+        self.meters["pickup"] = 2.0 if mode == "gain" else (1.0 if mode == "clean" else 0.0)
 
     def _latch_flag(self, hold_name, key, active, frames, seconds):
         hold = int(getattr(self, hold_name))
@@ -1301,6 +1463,7 @@ class FastAmp:
     def render(self, indata, frames):
         source = self.source(indata).astype(np.float32, copy=False)
         self._push_tuner(source)
+        self._update_smart_pickup(source)
         raw_peak = float(np.max(np.abs(source))) if source.size else 0.0
         self.meters["in"] = max(float(self.meters["in"]) * 0.85, raw_peak)
         self._latch_flag("_in_clip_hold", "in_clip", raw_peak >= float(INPUT_CLIP_LEVEL), source.shape[0], 0.5)
@@ -1865,6 +2028,7 @@ def validate_params(
     aw_range=None,
     aw_q=None,
     aw_mix=None,
+    smart_pickup=None,
 ):
     if not 0.0 <= feedback <= 0.9 or not 0.0 <= mix <= 1.0 or not 0.0 <= volume <= 4.0:
         raise ValueError("feedback must be 0-0.9; mix must be 0-1; volume must be 0-4")
@@ -1885,6 +2049,7 @@ def validate_params(
         ("aw_sens", aw_sens),
         ("aw_range", aw_range),
         ("aw_mix", aw_mix),
+        ("smart_pickup", smart_pickup),
     ):
         if value is not None and not 0.0 <= float(value) <= 1.0:
             raise ValueError(f"{name} must be 0-1")
@@ -1965,6 +2130,7 @@ class AmpSession:
             aw_range = kwargs["aw_range"] if kwargs.get("aw_range") is not None else self.amp.aw_range
             aw_q = kwargs["aw_q"] if kwargs.get("aw_q") is not None else self.amp.aw_q
             aw_mix = kwargs["aw_mix"] if kwargs.get("aw_mix") is not None else self.amp.aw_mix
+            smart_pickup = kwargs["smart_pickup"] if kwargs.get("smart_pickup") is not None else self.amp.smart_pickup
             validate_params(
                 feedback,
                 mix,
@@ -1985,6 +2151,7 @@ class AmpSession:
                 aw_range=aw_range,
                 aw_q=aw_q,
                 aw_mix=aw_mix,
+                smart_pickup=smart_pickup,
             )
             self.amp.apply_params(**kwargs)
 
@@ -2013,6 +2180,7 @@ class AmpSession:
             aw_range=config.get("aw_range", 0.7),
             aw_q=config.get("aw_q", 5.0),
             aw_mix=config.get("aw_mix", 0.8),
+            smart_pickup=config.get("smart_pickup", 0.0),
         )
         rate = int(config.get("rate", 48000))
         blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
@@ -2059,6 +2227,7 @@ class AmpSession:
             aw_range=float(config.get("aw_range", 0.7)),
             aw_q=float(config.get("aw_q", 5.0)),
             aw_mix=float(config.get("aw_mix", 0.8)),
+            smart_pickup=float(config.get("smart_pickup", 0.0)),
         )
         stored = {
             "device": dev_meta["device"],

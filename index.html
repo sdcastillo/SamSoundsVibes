@@ -62,6 +62,24 @@
         .amp-video p { color: #a9b3c1; font-size: 0.95em; margin: 8px 0 0; }
         .hero-links { margin: 6px 0 0; font-size: 0.95em; color: #a9b3c1; }
         .hero-links a { color: #6aa8ff; }
+        .neo-play-btn {
+            display: inline-block;
+            margin: 0 0 14px;
+            padding: 12px 28px;
+            font: inherit;
+            font-weight: bold;
+            font-size: 1.05em;
+            color: #05080f;
+            background: #2f7bf5;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .neo-play-btn:hover, .neo-play-btn:focus {
+            background: #6aa8ff;
+            outline: none;
+        }
+        .neo-play-btn.is-playing { background: #c33f45; color: #ffffff; }
         .listen-watch { max-width: 900px; margin: 0 auto 36px; background: #0d1b2e; padding: 22px 22px 18px; border-radius: 12px; border-left: 4px solid #2f7bf5; }
         .listen-watch h2 { color: #ffffff; margin: 0 0 6px; font-size: 1.5em; }
         .listen-watch > p { color: #a9b3c1; margin: 0 0 14px; }
@@ -101,7 +119,7 @@
             <span>10K+ Video Views</span>
         </div>
         <p><a href="amplifier/" style="color:#6aa8ff">How the guitar amp turns a signal into sound</a></p>
-        <p class="hero-links"><a href="#amp-practice-studio">Amp and practice studio</a> &middot; <a href="#amp-live">Watch the amp live</a> &middot; <a href="#articles">Articles</a> &middot; <a href="#shop">Shop</a> &middot; Sam also builds AI and analytics at <a href="https://www.predictiveinsightsai.com" target="_blank" rel="noopener">Predictive Insights AI</a></p>
+        <p class="hero-links"><a href="#sams-neo-classical">Play Sam's Neo-Classical</a> &middot; <a href="#amp-practice-studio">Amp and practice studio</a> &middot; <a href="#amp-live">Watch the amp live</a> &middot; <a href="#articles">Articles</a> &middot; <a href="#shop">Shop</a> &middot; Sam also builds AI and analytics at <a href="https://www.predictiveinsightsai.com" target="_blank" rel="noopener">Predictive Insights AI</a></p>
     </section>
 
     <div class="amp-shots">
@@ -126,6 +144,14 @@
             <figcaption>Staff Lab: read music by playing it</figcaption>
         </figure>
     </div>
+
+
+    <section class="song-sheet" id="sams-neo-classical" aria-labelledby="neo-classical-title">
+        <h2 id="neo-classical-title">Sam's Neo-Classical</h2>
+        <p>A harmonic minor, 120 BPM, ~2 minutes. Smart-timed rhythm, lead, and bass on the 60-bar form. Your Solo (bars 25–36) is beds only.</p>
+        <button type="button" id="neo-play-btn" class="neo-play-btn" aria-controls="neo-timed-mix">▶ Play</button>
+        <audio id="neo-timed-mix" controls preload="metadata" src="sams-neo-classical-timed-full.wav"></audio>
+    </section>
 
     <section class="listen-watch" id="amp-practice-studio" aria-labelledby="amp-practice-studio-title">
         <h2 id="amp-practice-studio-title">Browser amp and practice studio</h2>
@@ -498,6 +524,29 @@ function googleTranslateElementInit() {
 }
 </script>
 <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+
+<script>
+(function () {
+  var audio = document.getElementById("neo-timed-mix");
+  var btn = document.getElementById("neo-play-btn");
+  if (!audio || !btn) return;
+  function sync() {
+    var on = !audio.paused && !audio.ended;
+    btn.textContent = on ? "❚❚ Pause" : "▶ Play";
+    btn.classList.toggle("is-playing", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  btn.addEventListener("click", function () {
+    if (audio.paused) audio.play();
+    else audio.pause();
+  });
+  audio.addEventListener("play", sync);
+  audio.addEventListener("pause", sync);
+  audio.addEventListener("ended", sync);
+  sync();
+})();
+</script>
 
 </body>
 </html>

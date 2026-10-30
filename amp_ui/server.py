@@ -73,6 +73,7 @@ PARAM_DEFAULTS = {
     "aw_range": 0.7,
     "aw_q": 5.0,
     "aw_mix": 0.8,
+    "smart_pickup": 0.0,
 }
 
 
@@ -154,6 +155,7 @@ async def api_start(payload: dict):
             aw_range=config["aw_range"],
             aw_q=config["aw_q"],
             aw_mix=config["aw_mix"],
+            smart_pickup=config["smart_pickup"],
         )
         session.start(config)
     except (ValueError, RuntimeError) as error:

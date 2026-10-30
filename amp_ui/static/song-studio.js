@@ -14,12 +14,15 @@
   var SongCatalog = typeof module === "object" && module.exports
     ? require("./song-catalog.js")
     : (typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : self).SongCatalog;
+  var SongForm = typeof module === "object" && module.exports
+    ? require("./song-form.js")
+    : (typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : self).SongForm;
   var activeSongId = SongCatalog.defaultSongId;
-  var SONG_DATA = SongCatalog.load(activeSongId);
+  var SONG_DATA = SongForm.ensureSongForm(SongCatalog.load(activeSongId));
 
   function loadSongById(songId) {
     activeSongId = songId || SongCatalog.defaultSongId;
-    SONG_DATA = SongCatalog.load(activeSongId);
+    SONG_DATA = SongForm.ensureSongForm(SongCatalog.load(activeSongId));
     return SONG_DATA;
   }
 
@@ -138,6 +141,8 @@
       currentStep: -1,
       judge: null,
       highContrast: false,
+      followPlayhead: true,
+      followUserPinned: false,
       ampRunning: false,
       scoreText: "Ready — pick a part and press Play Backing or Record My Guitar Take.",
       takes: {},
@@ -537,7 +542,7 @@
       if (ledeEl) {
         ledeEl.textContent =
           SONG_DATA.songType === "neo-classical"
-            ? "Harmonic minor themes with classical arpeggios and a high-gain lead solo. Pick a part, load its tone, and record over the lighter neo-classical drum grooves."
+            ? "Harmonic minor themes with classical arpeggios and a high-gain lead. The full song is five 12-bar cycles (~2 min). Rhythm, bass, and drums loop; Your Solo (bars 25–36) leaves the lead empty so you can record another solo. Export Full Mix covers the whole form, not just the first pass."
             : "Fast cars racing down the shoreline at sunset. Select any part below to view its notation, guitar tab, and lyrics, load its amp tone, toggle the Down-Octave button so your guitar sounds like a bass, and record your takes over the metal drum machine.";
       }
       if (keyBadge) keyBadge.textContent = "Key: " + SONG_DATA.key;
@@ -840,6 +845,129 @@
     function renderSongScore() {
       renderStaffSvg();
       renderTabSvg();
+      followPlayheadScroll();
+    }
+
+    var applyingFollowScroll = false;
+    var FOLLOW_KEY = "samSongStudioFollowPlayhead";
+
+    function scoreScrollerFor(svg) {
+      if (!svg) return null;
+      var shared = $("song-score-scroll");
+      if (shared && shared.contains(svg) && shared.scrollHeight > shared.clientHeight + 2) {
+        return shared;
+      }
+      var stage = svg.closest ? svg.closest(".song-stage") : svg.parentNode;
+      if (stage && stage.hidden) return null;
+      return stage;
+    }
+
+    function offsetWithinScroller(inner, ancestor) {
+      if (!inner || !ancestor) return 0;
+      var y = 0;
+      var el = inner;
+      while (el && el !== ancestor) {
+        y += el.offsetTop || 0;
+        el = el.offsetParent;
+        if (!el) break;
+      }
+      return y;
+    }
+
+    function scrollScoreSvg(svg, rowH) {
+      if (!svg || !svg.clientHeight) return;
+      var host = svg.parentNode;
+      if (host && host.hidden) return;
+      var scroller = scoreScrollerFor(svg);
+      if (!scroller || scroller.clientHeight < 8) return;
+      if (scroller.scrollHeight <= scroller.clientHeight + 2) return;
+      var lay = scoreLayout(svg);
+      var row = SongForm.playheadRowIndex(
+        state.cursorBeat,
+        lay.startBar,
+        lay.endBar,
+        lay.perRow,
+        SongForm.beatsPerBar(SONG_DATA)
+      );
+      if (row < 0) return;
+      var vbH = lay.rows * rowH + 10;
+      var scale = svg.clientHeight / vbH;
+      var offset = offsetWithinScroller(svg, scroller);
+      var rowTop = offset + row * rowH * scale;
+      var rowBottom = offset + (row + 1) * rowH * scale;
+      var viewTop = scroller.scrollTop;
+      var viewBottom = viewTop + scroller.clientHeight;
+      var pad = Math.min(32, scroller.clientHeight * 0.12);
+      if (!SongForm.playheadNeedsScroll(rowTop, rowBottom, viewTop, viewBottom, pad)) return;
+      applyingFollowScroll = true;
+      scroller.scrollTop = SongForm.scoreScrollTopAt(
+        rowTop,
+        rowBottom - rowTop,
+        scroller.clientHeight,
+        scroller.scrollHeight,
+        0.28
+      );
+      applyingFollowScroll = false;
+    }
+
+    function followPlayheadScroll() {
+      if (!SongForm || typeof SongForm.shouldFollowPlayhead !== "function") return;
+      if (!SongForm.shouldFollowPlayhead({
+        follow: state.followPlayhead,
+        playing: state.playing,
+        midiPlaying: state.midiPlaying,
+        userPinned: state.followUserPinned,
+        cursorBeat: state.cursorBeat
+      })) return;
+      if (state.cursorBeat == null) return;
+      scrollScoreSvg($("song-staff-svg"), SongForm.STAFF_ROW_H || 118);
+      scrollScoreSvg($("song-tab-svg"), SongForm.TAB_ROW_H || 146);
+    }
+
+    function syncFollowPlayheadUi() {
+      var following = !!(state.followPlayhead && !state.followUserPinned);
+      panel.classList.toggle("is-following-playhead", following);
+      var box = $("song-follow-playhead");
+      if (box) box.checked = following;
+    }
+
+    function onScoreUserScrollIntent() {
+      if (applyingFollowScroll) return;
+      if (!state.playing && !state.midiPlaying) return;
+      if (!state.followPlayhead || state.followUserPinned) return;
+      state.followUserPinned = true;
+      syncFollowPlayheadUi();
+    }
+
+    function applyFollowPlayhead(on) {
+      state.followPlayhead = !!on;
+      state.followUserPinned = !state.followPlayhead;
+      try {
+        localStorage.setItem(FOLLOW_KEY, state.followPlayhead ? "1" : "0");
+      } catch (e) {}
+      syncFollowPlayheadUi();
+      if (state.followPlayhead) followPlayheadScroll();
+    }
+
+    function initFollowPlayheadToggle() {
+      try {
+        var stored = localStorage.getItem(FOLLOW_KEY);
+        if (stored === "0") state.followPlayhead = false;
+        if (stored === "1") state.followPlayhead = true;
+      } catch (e) {}
+      state.followUserPinned = false;
+      syncFollowPlayheadUi();
+      var box = $("song-follow-playhead");
+      if (box) {
+        box.addEventListener("change", function () {
+          applyFollowPlayhead(box.checked);
+        });
+      }
+      var host = $("song-score-scroll") || panel;
+      ["wheel", "touchmove"].forEach(function (type) {
+        host.addEventListener(type, onScoreUserScrollIntent, { passive: true });
+      });
+      host.addEventListener("scroll", onScoreUserScrollIntent, { passive: true, capture: true });
     }
 
     function songJudgeTimeSec() {
@@ -1339,22 +1467,22 @@
         var g = stemGainValue(partId);
         if (g <= 0) return;
         var meta = take.meta || {};
-        var takeStartBeat = (Number(meta.start_bar) || 0) * 4;
-        var takeEndBeat = (Number(meta.end_bar) || SONG_DATA.bars) * 4;
-        var from = Math.max(startBeat, takeStartBeat);
-        var to = Math.min(endBeat, takeEndBeat);
-        if (to <= from) return;
-        var offset = takeOffsetForBeat(take, from);
-        if (offset < 0 || offset >= buf.duration) return;
-        var src = ctx.createBufferSource();
-        src.buffer = buf;
-        var gain = ctx.createGain();
-        gain.gain.value = g;
-        src.connect(gain);
-        gain.connect(dest);
-        var when = songStartWhen + (from - startBeat) * spb;
-        src.start(when, offset, Math.min(buf.duration - offset, (to - from) * spb));
-        started.push({ src: src, gain: gain, part: partId });
+        var windows = SongForm.loopedTakeWindows(
+          SONG_DATA, partId, startBeat, endBeat, meta, buf.duration
+        );
+        windows.forEach(function (w) {
+          var offset = takeOffsetForBeat(take, w.takeFromBeat);
+          if (offset < 0 || offset >= buf.duration) return;
+          var src = ctx.createBufferSource();
+          src.buffer = buf;
+          var gain = ctx.createGain();
+          gain.gain.value = g;
+          src.connect(gain);
+          gain.connect(dest);
+          var when = songStartWhen + (w.songFromBeat - startBeat) * spb;
+          src.start(when, offset, Math.min(buf.duration - offset, (w.songToBeat - w.songFromBeat) * spb));
+          started.push({ src: src, gain: gain, part: partId });
+        });
       });
       return started;
     }
@@ -1552,6 +1680,8 @@
           return;
         }
         state.midiPlaying = true;
+        state.followUserPinned = false;
+        syncFollowPlayheadUi();
         state.scoreText = "Guitar MIDI — " + SONG_DATA.parts[state.partId].title + " (" + sec.shortLabel + ")";
         var readout = $("song-score-readout");
         if (readout) readout.textContent = state.scoreText + " — tab playhead follows MIDI.";
@@ -1612,12 +1742,17 @@
       audio.drumLoopEpoch = 0;
 
       state.playing = true;
+      state.followUserPinned = false;
+      syncFollowPlayheadUi();
       state.recording = !!isRecording;
       state.recPart = isRecording ? (partToRecord || state.partId) : null;
       state.countInBeatsLeft = audio.countInBeats;
       if (!state.recording) {
         var playEl = $("song-score-readout");
-        if (playEl) playEl.textContent = "Playing " + sec.shortLabel + " — loops until you press Stop.";
+        if (playEl) {
+          playEl.textContent = "Playing " + sec.shortLabel + " — loops until you press Stop." +
+            (state.followPlayhead ? " Tab follows the playhead." : "");
+        }
       }
 
       var targetNotes = parsedParts[state.partId].notes;
@@ -1760,9 +1895,9 @@
       var spb = 60 / state.bpm;
       var startBeat = sec.startBar * 4;
       var endBeat = sec.endBar * 4;
-      var tail = 1.5;
+      var tail = SongForm.EXPORT_TAIL_SEC;
       var sr = 44100;
-      var octx = new Offline(2, Math.ceil(sr * ((endBeat - startBeat) * spb + tail)), sr);
+      var octx = new Offline(2, Math.ceil(sr * SongForm.songExportDurationSec(SONG_DATA, sec.id, tail)), sr);
       var bus = octx.createGain();
       bus.gain.value = 0.9;
       var comp = octx.createDynamicsCompressor();
@@ -1918,6 +2053,7 @@
     });
 
     initHighContrastToggle();
+    initFollowPlayheadToggle();
 
     /* Initial render */
     refreshSongHeader();
@@ -1999,6 +2135,28 @@
     buildDrumHitTimeline: buildDrumHitTimeline,
     drumPatternKeyForBarIndex: drumPatternKeyForBarIndex,
     defaultDrumPatternKey: defaultDrumPatternKey,
+    SongForm: SongForm,
+    songExportDurationSec: function (data, sectionId, tailSec) {
+      return SongForm.songExportDurationSec(data || SONG_DATA, sectionId, tailSec);
+    },
+    loopedTakeWindows: function (data, partId, startBeat, endBeat, meta, bufDuration) {
+      return SongForm.loopedTakeWindows(data || SONG_DATA, partId, startBeat, endBeat, meta, bufDuration);
+    },
+    songMuteRanges: function (data, partId) {
+      return SongForm.songMuteRanges(data || SONG_DATA, partId);
+    },
+    playheadRowIndex: function (cursorBeat, startBar, endBar, perRow, beatsPerBarValue) {
+      return SongForm.playheadRowIndex(cursorBeat, startBar, endBar, perRow, beatsPerBarValue);
+    },
+    playheadBarIndex: function (cursorBeat, beatsPerBarValue) {
+      return SongForm.playheadBarIndex(cursorBeat, beatsPerBarValue);
+    },
+    scoreScrollTop: function (rowIndex, rowH, viewH, contentH, align) {
+      return SongForm.scoreScrollTop(rowIndex, rowH, viewH, contentH, align);
+    },
+    shouldFollowPlayhead: function (opts) {
+      return SongForm.shouldFollowPlayhead(opts);
+    },
     controller: function () { return controller; },
     isSongTabActive: songTabVisible,
     onAmpStatus: onAmpStatus,

@@ -2866,7 +2866,7 @@
       "mode": "major",
       "bpm": 76,
       "timeSignature": "4/4",
-      "feel": "ambient",
+      "feel": "piano",
       "progression": [
         "C",
         "Am",
@@ -2911,7 +2911,7 @@
       "mode": "major",
       "bpm": 70,
       "timeSignature": "4/4",
-      "feel": "ambient",
+      "feel": "piano",
       "progression": [
         "F",
         "C",
@@ -2956,7 +2956,7 @@
       "mode": "major",
       "bpm": 66,
       "timeSignature": "4/4",
-      "feel": "strings",
+      "feel": "piano",
       "progression": [
         "D",
         "A",
@@ -3001,7 +3001,7 @@
       "mode": "major",
       "bpm": 108,
       "timeSignature": "4/4",
-      "feel": "strings",
+      "feel": "piano",
       "progression": [
         "C",
         "G",
@@ -3136,7 +3136,7 @@
       "mode": "major",
       "bpm": 72,
       "timeSignature": "4/4",
-      "feel": "ambient",
+      "feel": "piano",
       "progression": [
         "E",
         "C#m",
@@ -3181,7 +3181,7 @@
       "mode": "minor",
       "bpm": 52,
       "timeSignature": "4/4",
-      "feel": "ambient",
+      "feel": "piano",
       "progression": [
         "Em",
         "Am",
@@ -3226,7 +3226,7 @@
       "mode": "major",
       "bpm": 60,
       "timeSignature": "4/4",
-      "feel": "ambient",
+      "feel": "piano",
       "progression": [
         "D",
         "G",
@@ -3316,7 +3316,7 @@
       "mode": "minor",
       "bpm": 56,
       "timeSignature": "4/4",
-      "feel": "ambient",
+      "feel": "piano",
       "progression": [
         "Am",
         "E",
