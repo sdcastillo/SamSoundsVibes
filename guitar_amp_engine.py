@@ -1144,6 +1144,7 @@ class FastAmp:
         crowd_scratch=0.0,
         crowd_octave=0,
         crowd_sustain=0,
+        volume_swell=0.0,
     ):
         self.rate = rate
         self.drive = drive
@@ -1171,6 +1172,13 @@ class FastAmp:
         self.crowd_scratch = float(np.clip(float(crowd_scratch or 0.0), 0.0, 1.0))
         self.crowd_octave = int(np.clip(int(round(float(crowd_octave or 0))), 0, 4))
         self.crowd_sustain = 1 if float(crowd_sustain or 0) >= 0.5 else 0
+        self.volume_swell = float(np.clip(float(volume_swell or 0.0), 0.0, 1.0))
+        self._swell_progress = 1.0
+        self._swell_env = np.float32(0.0)
+        self._swell_prev_env = np.float32(0.0)
+        self._swell_quiet_left = 0
+        self._swell_armed = True
+        self._swell_smooth_left = 0
         self._aw_env = 0.0
         self._aw_state = (np.float32(0.0),) * 4
         self._oct_lp1 = np.float32(0.0)
@@ -1235,8 +1243,10 @@ class FastAmp:
         ]
         self._laser_comb_idx = [0, 0, 0, 0]
         self._laser_comb_lp = [np.float32(0.0)] * 4
-        self._laser_comb_fb = np.float32(0.80)
+        self._laser_comb_fb = np.float32(0.84)
         self._laser_comb_damp = np.float32(0.28)
+        self._laser_lp = np.float32(0.0)
+        self._laser_lp_a = np.float32(np.exp(-2.0 * np.pi * 3400.0 / float(self.rate)))
         self._laser_ap_x = [
             np.zeros(max(8, int(round(n * scale))), dtype=np.float32) for n in (556, 441)
         ]
@@ -1245,7 +1255,7 @@ class FastAmp:
         ]
         self._laser_ap_idx = [0, 0]
         self._laser_ap_g = np.float32(0.5)
-        self._laser_wet = np.float32(0.32)
+        self._laser_wet = np.float32(0.55)
         self._rec_lock = threading.Lock()
         self._rec_active = False
         self._rec_part = ""
@@ -1379,6 +1389,8 @@ class FastAmp:
             self.crowd_octave = int(np.clip(int(round(float(kwargs["crowd_octave"]))), 0, 4))
         if "crowd_sustain" in kwargs and kwargs["crowd_sustain"] is not None:
             self.crowd_sustain = 1 if float(kwargs["crowd_sustain"]) >= 0.5 else 0
+        if "volume_swell" in kwargs and kwargs["volume_swell"] is not None:
+            self.volume_swell = float(np.clip(float(kwargs["volume_swell"]), 0.0, 1.0))
 
     def params_snapshot(self):
         return {
@@ -1408,6 +1420,7 @@ class FastAmp:
             "crowd_scratch": self.crowd_scratch,
             "crowd_octave": int(self.crowd_octave),
             "crowd_sustain": int(self.crowd_sustain),
+            "volume_swell": float(self.volume_swell),
         }
 
     def _cab_nfft(self, frames, kernel_len):
@@ -1705,17 +1718,37 @@ class FastAmp:
         self._laser_cap_pos = end % size
         self._laser_cap_fill = min(size, self._laser_cap_fill + count)
 
+    def _laser_flatten_envelope(self, segment):
+        """Gentle slow-envelope removal so loop start/end carry even energy."""
+        win = max(8, int(round(float(self.rate) * 0.015)))
+        n = int(segment.shape[0])
+        if n < win:
+            return segment
+        seg = segment.astype(np.float64, copy=False)
+        nblocks = (n + win - 1) // win
+        block_rms = np.empty(nblocks, dtype=np.float64)
+        for b in range(nblocks):
+            chunk = seg[b * win : min((b + 1) * win, n)]
+            block_rms[b] = float(np.sqrt(np.mean(chunk * chunk)) + 1e-8)
+        idx = np.arange(n, dtype=np.float64)
+        block_pos = (idx + 0.5) / float(win) - 0.5
+        block_lo = np.floor(block_pos).astype(np.int64)
+        block_hi = np.minimum(block_lo + 1, nblocks - 1)
+        frac = (block_pos - block_lo).astype(np.float64)
+        env = (1.0 - frac) * block_rms[block_lo] + frac * block_rms[block_hi]
+        gain = np.clip(env / float(np.median(env) + 1e-8), 0.5, 2.0)
+        return (seg / gain).astype(np.float32)
+
     def _laser_freeze(self, period):
         """Build a click-free held loop from the newest captured samples.
 
-        The loop is a whole number of periods (so the seam lands on the same
-        phase), its tail is crossfaded into its head, and it is normalised
-        back to the captured RMS so the held note sits at a constant level.
+        Short period-aligned loops (~16–30 ms) with equal-power seams and a
+        flattened capture envelope avoid the slow ~11 Hz ripple from long loops.
         """
         fill = int(self._laser_cap_fill)
         target = int(self._crowd_sus_n)
         if period and period > 0:
-            cycles = max(1, int(round(float(target) / float(period))))
+            cycles = max(2, min(4, int(round(0.025 * float(self.rate) / float(period)))))
             length = int(cycles * period)
         else:
             length = min(target, fill)
@@ -1728,19 +1761,23 @@ class FastAmp:
         else:
             segment = np.concatenate((cap[start:], cap[: int(self._laser_cap_pos)]))
         segment = segment - np.float32(np.mean(segment))
+        segment = self._laser_flatten_envelope(segment)
         rms_before = float(np.sqrt(np.mean(segment.astype(np.float64) ** 2)))
         if rms_before < 1e-4:
             return False
-        # A crossfade exactly one period long blends phase-aligned samples,
-        # so the seam is smooth by construction; a fixed 10 ms fade spanning
-        # more than a period would blend different phases and click.
         if period and 0 < int(period) <= length // 2:
             fade = int(period)
+            w = (np.arange(fade, dtype=np.float64) + 0.5) / float(fade)
+            wt = np.sqrt(1.0 - w).astype(np.float32)
+            wh = np.sqrt(w).astype(np.float32)
+            segment[-fade:] = segment[-fade:] * wt + segment[:fade] * wh
         else:
-            fade = min(length // 4, max(8, int(self.rate * 0.010)))
-        if fade > 8:
-            w = ((np.arange(fade, dtype=np.float32) + np.float32(1.0)) / np.float32(fade + 1.0))
-            segment[-fade:] = segment[-fade:] * (np.float32(1.0) - w) + segment[:fade] * w
+            fade = length // 2
+            if fade > 4:
+                w = (np.arange(fade, dtype=np.float64) + 0.5) / float(fade)
+                wt = np.cos(0.5 * np.pi * w).astype(np.float32)
+                wh = np.sin(0.5 * np.pi * w).astype(np.float32)
+                segment[-fade:] = segment[-fade:] * wt + segment[:fade] * wh
         rms_after = float(np.sqrt(np.mean(segment.astype(np.float64) ** 2)))
         if rms_after > 1e-6:
             scale = float(np.clip(rms_before / rms_after, 0.8, 1.25))
@@ -1754,6 +1791,7 @@ class FastAmp:
         self._crowd_sus_period = int(period) if period else 0
         self._crowd_sus_pos = 0
         self._laser_hold_rms = np.float32(rms_before)
+        self._laser_lp = np.float32(0.0)
         return True
 
     def _laser_reset_reverb(self):
@@ -1795,11 +1833,15 @@ class FastAmp:
         ap_idx = self._laser_ap_idx
         ap_g = float(self._laser_ap_g)
         wet_gain = float(self._laser_wet)
+        lp_a = float(self._laser_lp_a)
+        lp_state = float(self._laser_lp)
         for i in range(source.shape[0]):
             held = float(buf[pos])
             pos += 1
             if pos >= length:
                 pos = 0
+            lp_state = lp_state + lp_a * (held - lp_state)
+            held = lp_state
             comb_sum = 0.0
             for c in range(4):
                 cbuf = comb_bufs[c]
@@ -1845,6 +1887,7 @@ class FastAmp:
                     gain = min(1.0, gain + 1.0 / float(infade_total))
                 out[i] = np.float32(sample * gain)
         self._crowd_sus_pos = pos
+        self._laser_lp = _ftz(np.float32(lp_state))
         self._laser_gain = _ftz(np.float32(gain))
         self._laser_infade_left = infade_left
         self._laser_release_left = release_left
@@ -2301,6 +2344,55 @@ class FastAmp:
         setattr(self, hold_name, hold)
         self.meters[key] = 1.0 if hold else 0.0
 
+    def _apply_volume_swell(self, source):
+        """Pedal-style volume swell: log-taper fade-in after each pick."""
+        if self.volume_swell <= 1e-4:
+            return source
+        swell_s = 0.18 + 1.02 * float(self.volume_swell)
+        step = 1.0 / (swell_s * float(self.rate))
+        quiet_need = max(1, int(self.rate * 0.025))
+        smooth_n = max(1, int(self.rate * 0.003))
+        base = 10.0 ** (-2.4)
+        denom = 1.0 - base
+        out = np.empty_like(source)
+        progress = float(self._swell_progress)
+        env = float(self._swell_env)
+        prev_env = float(self._swell_prev_env)
+        quiet_left = int(self._swell_quiet_left)
+        armed = bool(self._swell_armed)
+        smooth_left = int(self._swell_smooth_left)
+        for i, x in enumerate(source):
+            peak = abs(float(x))
+            env = env * 0.92 + peak * 0.08
+            if env < 0.018:
+                quiet_left += 1
+            else:
+                quiet_left = 0
+            if quiet_left >= quiet_need:
+                armed = True
+            attack = peak > max(0.045, prev_env * 2.4) and (peak - prev_env) > 0.03
+            if armed and (env > 0.028 or attack):
+                progress = 0.0
+                smooth_left = smooth_n
+                armed = False
+                quiet_left = 0
+            if progress < 1.0:
+                progress = min(1.0, progress + step)
+            raw_gain = (10.0 ** (2.4 * (progress - 1.0)) - base) / denom
+            if smooth_left > 0:
+                done = 1.0 - float(smooth_left) / float(smooth_n)
+                raw_gain *= done * done * (3.0 - 2.0 * done)
+                smooth_left -= 1
+            out[i] = np.float32(float(x) * raw_gain)
+            prev_env = env
+        self._swell_progress = progress
+        self._swell_env = _ftz(np.float32(env))
+        self._swell_prev_env = _ftz(np.float32(prev_env))
+        self._swell_quiet_left = quiet_left
+        self._swell_armed = armed
+        self._swell_smooth_left = smooth_left
+        return out
+
     def _distort(self, source):
         """Asymmetric soft clip at 4x, then lowpass before returning to 48 kHz.
 
@@ -2369,6 +2461,7 @@ class FastAmp:
         if os.environ.get("AMP_GATE_OFF") != "1":
             # Slightly gentler open so quiet notes are less chopped (Warmath / clean DI).
             source = source * np.clip((self.gate - np.float32(0.015)) / np.float32(0.04), 0.0, 1.0)
+        source = self._apply_volume_swell(source)
         # Sub-octave divider (-1 octave) so a regular guitar can track bass parts.
         source = self._apply_octave_down(source)
         # Crowd Fx rides the same headphone path: octave folds, record scratch, then a held note.
@@ -2983,6 +3076,7 @@ def validate_params(
     crowd_scratch=None,
     crowd_octave=None,
     crowd_sustain=None,
+    volume_swell=None,
 ):
     if not 0.0 <= feedback <= 0.9 or not 0.0 <= mix <= 1.0 or not 0.0 <= volume <= 4.0:
         raise ValueError("feedback must be 0-0.9; mix must be 0-1; volume must be 0-4")
@@ -3020,6 +3114,8 @@ def validate_params(
             raise ValueError("crowd_octave must be an integer 0-4")
     if crowd_sustain is not None and float(crowd_sustain) not in (0.0, 1.0):
         raise ValueError("crowd_sustain must be 0 or 1")
+    if volume_swell is not None and not 0.0 <= float(volume_swell) <= 1.0:
+        raise ValueError("volume_swell must be 0-1")
 
 
 class AmpSession:
@@ -3094,6 +3190,7 @@ class AmpSession:
             crowd_scratch = kwargs["crowd_scratch"] if kwargs.get("crowd_scratch") is not None else self.amp.crowd_scratch
             crowd_octave = kwargs["crowd_octave"] if kwargs.get("crowd_octave") is not None else self.amp.crowd_octave
             crowd_sustain = kwargs["crowd_sustain"] if kwargs.get("crowd_sustain") is not None else self.amp.crowd_sustain
+            volume_swell = kwargs["volume_swell"] if kwargs.get("volume_swell") is not None else self.amp.volume_swell
             validate_params(
                 feedback,
                 mix,
@@ -3117,6 +3214,7 @@ class AmpSession:
                 crowd_scratch=crowd_scratch,
                 crowd_octave=crowd_octave,
                 crowd_sustain=crowd_sustain,
+                volume_swell=volume_swell,
             )
             self.amp.apply_params(**kwargs)
 
@@ -3148,6 +3246,7 @@ class AmpSession:
             crowd_scratch=config.get("crowd_scratch", 0.0),
             crowd_octave=config.get("crowd_octave", 0),
             crowd_sustain=config.get("crowd_sustain", 0),
+            volume_swell=config.get("volume_swell", 0.0),
         )
         rate = int(config.get("rate", 48000))
         blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
@@ -3197,6 +3296,7 @@ class AmpSession:
             crowd_scratch=float(config.get("crowd_scratch", 0.0)),
             crowd_octave=int(round(float(config.get("crowd_octave", 0)))),
             crowd_sustain=int(config.get("crowd_sustain", 0) or 0),
+            volume_swell=float(config.get("volume_swell", 0.0) or 0.0),
         )
         stored = {
             "device": dev_meta["device"],

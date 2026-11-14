@@ -114,6 +114,24 @@ def test_sustain_off_fades_without_click():
     assert np.array_equal(_run(amp, x), x)
 
 
+def test_laser_hold_envelope_smooth():
+    amp = _amp(crowd_sustain=1)
+    signal = np.zeros(int(RATE * 3.0), dtype=np.float32)
+    signal[:RATE] = _burst(A2, 1.0)
+    y = _run(amp, signal)
+    late = y[int(2.0 * RATE) : int(2.8 * RATE)]
+    hop = max(1, int(RATE * 0.020))
+    rms_vals = [
+        _rms(late[i : i + hop])
+        for i in range(0, max(1, late.size - hop), hop)
+    ]
+    mean_rms = float(np.mean(rms_vals))
+    std_rms = float(np.std(rms_vals))
+    ripple = std_rms / max(mean_rms, 1e-6)
+    print(f"hold ripple std/mean={ripple:.4f} mean_rms={mean_rms:.4f}")
+    assert ripple < 0.06, ripple
+
+
 def test_octave_up_one_to_four():
     t = np.arange(RATE, dtype=np.float64) / RATE
     source = (0.3 * np.sin(2.0 * np.pi * A2 * t)).astype(np.float32)
@@ -138,6 +156,7 @@ def main():
         test_sustain_holds_through_silence,
         test_new_note_replaces_held_note,
         test_sustain_off_fades_without_click,
+        test_laser_hold_envelope_smooth,
         test_octave_up_one_to_four,
     ]
     for test in tests:

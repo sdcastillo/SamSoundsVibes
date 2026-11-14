@@ -59,7 +59,29 @@ body { background: #0B1F3A; color: #F7F7F7; }
 .play-strip a { color: #0B1F3A; }
 
 /* Alternating tone cards */
-.tone-card { position: relative; overflow: hidden; }
+.tone-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 0 1px rgba(212, 175, 55, 0.14),
+    0 12px 36px rgba(11, 31, 58, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tone-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px rgba(212, 175, 55, 0.22),
+    0 16px 42px rgba(11, 31, 58, 0.34),
+    0 0 28px rgba(100, 220, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
 .tone-card > * { position: relative; z-index: 1; }
 .tone-card::before {
   content: "";
@@ -79,17 +101,18 @@ body { background: #0B1F3A; color: #F7F7F7; }
 }
 .tone-cards .tone-card:nth-child(odd),
 .card-gain, .card-space, .card-pitch {
-  background: #F7F7F7;
+  background: linear-gradient(165deg, rgba(247, 247, 247, 0.96) 0%, rgba(230, 236, 244, 0.88) 100%);
   color: #111111;
-  border: 1px solid #0B1F3A;
-  border-top: 4px solid #D4AF37;
+  border: 1px solid rgba(11, 31, 58, 0.85);
+  border-top: 2px solid rgba(255, 240, 179, 0.72);
+  border-top-width: 2px;
 }
 .tone-cards .tone-card:nth-child(even),
 .card-tone, .card-wah, .card-cab, .card-meters {
-  background: #163354;
+  background: linear-gradient(165deg, rgba(22, 51, 84, 0.94) 0%, rgba(11, 31, 58, 0.92) 100%);
   color: #F7F7F7;
-  border: 1px solid #2A2A2A;
-  border-top: 4px solid #D4AF37;
+  border: 1px solid rgba(42, 42, 42, 0.9);
+  border-top: 2px solid rgba(255, 240, 179, 0.72);
 }
 /* Meters is the 7th child but belongs to the navy set */
 .tone-cards .card-meters {
@@ -131,11 +154,15 @@ body { background: #0B1F3A; color: #F7F7F7; }
 }
 .tone-cards input[type="range"]::-webkit-slider-runnable-track,
 .play-strip input[type="range"]::-webkit-slider-runnable-track {
-  height: 8px; border-radius: 999px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 3px rgba(11, 31, 58, 0.35), inset 0 0 12px rgba(212, 175, 55, 0.08);
 }
 .tone-cards input[type="range"]::-moz-range-track,
 .play-strip input[type="range"]::-moz-range-track {
-  height: 8px; border-radius: 999px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 3px rgba(11, 31, 58, 0.35), inset 0 0 12px rgba(212, 175, 55, 0.08);
 }
 /* White cards and play strip: navy track, gold thumb, navy border */
 .tone-cards .tone-card:nth-child(odd) input[type="range"]::-webkit-slider-runnable-track,
@@ -163,11 +190,13 @@ body { background: #0B1F3A; color: #F7F7F7; }
 .presets input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none;
   width: 20px; height: 20px; margin-top: -6px;
-  background: radial-gradient(circle at 35% 28%, #FFF0B3 0%, #D4AF37 52%, #B48A1E 100%);
+  background: radial-gradient(circle at 35% 28%, #FFF6CC 0%, #F5D36C 38%, #D4AF37 68%, #9E7312 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.58),
     inset 0 -2px 0 rgba(110, 78, 8, 0.42),
-    0 2px 6px rgba(212, 175, 55, 0.32);
+    0 2px 6px rgba(212, 175, 55, 0.32),
+    0 0 14px rgba(120, 230, 255, 0.22);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tone-cards input[type="range"]::-moz-range-thumb,
 .play-strip input[type="range"]::-moz-range-thumb,
@@ -213,34 +242,41 @@ body { background: #0B1F3A; color: #F7F7F7; }
 .play-strip output { color: #0B1F3A; font-weight: 700; }
 .tone-cards .tone-card:nth-child(even) output, .card-tone output, .card-wah output, .card-cab output { color: #D4AF37; font-weight: 700; }
 
-/* LASER on the white Pitch card */
-.laser-btn, #laser-btn {
+/* LASER / Volume Swell on the white Pitch card */
+.laser-btn, #laser-btn, .swell-btn, #swell-btn {
   background: #2A2A2A; color: #F7F7F7;
   border: 2px solid #D4AF37; font-weight: 700;
+  border-radius: 16px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* Shiny metallic gold controls (loaded last — wins cascade) */
 .play-bar #start,
 .mode-tabs button[aria-selected="true"],
 .laser-btn[aria-pressed="true"],
 #laser-btn[aria-pressed="true"],
+.swell-btn[aria-pressed="true"],
+#swell-btn[aria-pressed="true"],
 .octave-down-btn[aria-pressed="true"],
 .tone-btn,
 #rig-panels button:not(.secondary):not(:disabled):not(.drum-cell):not(.scale-card):not(.step-title):not([aria-pressed="false"]):not(.crowd-step-btn):not(.octave-down-btn):not(.laser-btn):not(.song-rec-btn):not(.clear-progress):not(.neck-btn),
 #practice-panel button:not(.secondary):not(:disabled):not(.drum-cell):not(.scale-card):not(.step-title):not([aria-pressed="false"]):not(.crowd-step-btn):not(.octave-down-btn):not(.laser-btn):not(.song-rec-btn):not(.clear-progress):not(.neck-btn),
 #song-panel button:not(.secondary):not(:disabled):not(.drum-cell):not(.scale-card):not(.step-title):not([aria-pressed="false"]):not(.crowd-step-btn):not(.octave-down-btn):not(.laser-btn):not(.song-rec-btn) {
-  background: linear-gradient(180deg, #FFF0B3 0%, #F2D06B 18%, #D4AF37 55%, #B48A1E 100%);
-  color: #111111;
+  background: linear-gradient(180deg, #FFF6CC 0%, #F5D36C 22%, #D4AF37 58%, #9E7312 100%);
+  color: #0B1F3A;
   border: 1px solid #111111;
   font-weight: 700;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.58),
     inset 0 -2px 0 rgba(110, 78, 8, 0.42),
-    0 6px 18px rgba(212, 175, 55, 0.32);
-  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    0 6px 18px rgba(212, 175, 55, 0.32),
+    0 0 22px rgba(120, 230, 255, 0.18);
+  transition: background 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .laser-btn[aria-pressed="true"],
-#laser-btn[aria-pressed="true"] {
+#laser-btn[aria-pressed="true"],
+.swell-btn[aria-pressed="true"],
+#swell-btn[aria-pressed="true"] {
   border: 2px solid #111111;
   font-weight: 800;
   animation: laser-pulse 1.6s ease-in-out infinite;

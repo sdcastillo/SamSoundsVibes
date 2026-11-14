@@ -1,6 +1,7 @@
 const statusEl = document.querySelector("#status");
 const dj = document.querySelector("#dj");
 const saber = document.querySelector("#saber");
+const swell = document.querySelector("#swell");
 const octave = document.querySelector("#octave");
 const octaveRead = document.querySelector("#octave-read");
 const octaveUp = document.querySelector("#octave-up");
@@ -24,6 +25,11 @@ function paint(params) {
   const held = Number(params.crowd_sustain) >= 0.5;
   saber.classList.toggle("on", held);
   saber.setAttribute("aria-pressed", held ? "true" : "false");
+  const swelling = Number(params.volume_swell) > 0.4;
+  if (swell) {
+    swell.classList.toggle("on", swelling);
+    swell.setAttribute("aria-pressed", swelling ? "true" : "false");
+  }
   if (!touchingOctave) paintOctave(params.crowd_octave);
 }
 
@@ -67,6 +73,13 @@ saber.addEventListener("click", () => {
   const on = saber.getAttribute("aria-pressed") === "true";
   send({ crowd_sustain: on ? 0 : 1 });
 });
+
+if (swell) {
+  swell.addEventListener("click", () => {
+    const on = swell.getAttribute("aria-pressed") === "true";
+    send({ volume_swell: on ? 0 : 0.55 });
+  });
+}
 
 function sendOctave(value) {
   const n = Math.max(0, Math.min(4, Number(value) || 0));

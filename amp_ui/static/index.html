@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="static/practice.css?v=theme4">
   <link rel="stylesheet" href="static/staff-lab.css?v=theme4">
   <link rel="stylesheet" href="static/song-studio.css?v=theme4">
-  <link rel="stylesheet" href="static/brand-chess.css?v=chess2">
+  <link rel="stylesheet" href="static/brand-chess.css?v=chess3">
 </head>
 <body>
   <main>
@@ -213,6 +213,12 @@
           <button type="button" id="laser-btn" class="laser-btn" aria-pressed="false">LASER: OFF</button>
           <input type="range" id="crowd_sustain" min="0" max="1" step="1" value="0" hidden>
           <p class="laser-hint">Holds your last note forever with reverb until you play the next note.</p>
+        </div>
+        <div class="control" data-param="volume_swell">
+          <div class="control-head"><span>Volume Swell</span><output id="out-volume_swell">OFF</output></div>
+          <button type="button" id="swell-btn" class="laser-btn swell-btn" aria-pressed="false">Volume Swell: OFF</button>
+          <input type="range" id="volume_swell" min="0" max="1" step="0.05" value="0">
+          <p class="laser-hint">Pedal pulse: each pick fades up smoothly like a volume pedal.</p>
         </div>
       </section>
 

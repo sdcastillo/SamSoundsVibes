@@ -85,6 +85,7 @@ PARAM_DEFAULTS = {
     "crowd_scratch": 0.0,
     "crowd_sustain": 0,
     "crowd_octave": 0,
+    "volume_swell": 0.0,
 }
 
 
@@ -475,6 +476,7 @@ async def api_start(payload: dict):
             crowd_scratch=config["crowd_scratch"],
             crowd_octave=config["crowd_octave"],
             crowd_sustain=config["crowd_sustain"],
+            volume_swell=config.get("volume_swell", 0.0),
         )
         session.start(config)
     except (ValueError, RuntimeError) as error:

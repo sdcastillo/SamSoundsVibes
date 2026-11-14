@@ -1,5 +1,5 @@
 (function () {
-  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix", "crowd_octave", "crowd_sustain"];
+  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix", "crowd_octave", "crowd_sustain", "volume_swell"];
   let toneExtra = { low_cut: 80, high_cut: 8000, preset: "" };
   let presetCatalog = [];
   const runState = document.querySelector("#run-state");
@@ -30,9 +30,16 @@
     return n === 0 ? "0 · dry" : n + " · up " + n + " octave" + (n === 1 ? "" : "s");
   }
 
+  function swellTimeMs(value) {
+    const v = Number(value) || 0;
+    if (v <= 1e-4) return "OFF";
+    return String(Math.round((0.18 + 1.02 * v) * 1000)) + " ms";
+  }
+
   function formatParam(name, value) {
     const n = Number(value);
     if (name === "crowd_octave") return crowdOctaveText(n);
+    if (name === "volume_swell") return swellTimeMs(n);
     if (name === "delay_ms" || name === "wah_freq") return String(Math.round(n));
     return n.toFixed(2);
   }
@@ -81,6 +88,7 @@
     }
     if (params.autowah !== undefined) syncAutowah(Number(params.autowah) >= 0.5);
     if (params.crowd_sustain !== undefined) syncLaser(Number(params.crowd_sustain) >= 0.5);
+    if (params.volume_swell !== undefined) syncSwell(Number(params.volume_swell));
   }
 
   function syncOctaveButtons(on) {
@@ -152,6 +160,36 @@
   if (laserBtn) {
     laserBtn.addEventListener("click", function () {
       setLaser(laserBtn.getAttribute("aria-pressed") !== "true");
+    });
+  }
+
+  function syncSwell(value) {
+    const on = Number(value) > 1e-4;
+    const btn = document.getElementById("swell-btn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.textContent = on
+        ? "Volume Swell: ON (Pedal Pulse)"
+        : "Volume Swell: OFF";
+    }
+    const el = document.querySelector("#volume_swell");
+    if (el) el.value = String(Number(value) || 0);
+    const label = document.querySelector("#out-volume_swell");
+    if (label) label.textContent = swellTimeMs(value);
+  }
+
+  function setSwell(value) {
+    const v = Math.max(0, Math.min(1, Number(value) || 0));
+    syncSwell(v);
+    clearTimeout(paramTimer);
+    paramTimer = setTimeout(pushParams, 30);
+  }
+
+  const swellBtn = document.getElementById("swell-btn");
+  if (swellBtn) {
+    swellBtn.addEventListener("click", function () {
+      const on = swellBtn.getAttribute("aria-pressed") === "true";
+      setSwell(on ? 0 : 0.55);
     });
   }
 
@@ -409,6 +447,9 @@
       }
       if (name === "crowd_sustain") {
         syncLaser(parseFloat(el.value) >= 0.5);
+      }
+      if (name === "volume_swell") {
+        syncSwell(parseFloat(el.value));
       }
       clearTimeout(paramTimer);
       paramTimer = setTimeout(pushParams, 80);
