@@ -851,6 +851,41 @@ meter {
 .card-wah input[type="range"] { accent-color: #D4AF37; }
 .card-pitch { --card-accent: rgba(212, 175, 55, 0.38); background: rgba(42, 42, 42, 0.35); }
 .card-pitch input[type="range"] { accent-color: #D4AF37; }
+.card-pitch #out-crowd_octave { font-family: ui-monospace, "Cascadia Code", monospace; color: #D4AF37; }
+.crowd-octave-btns { display: flex; gap: 8px; margin: 4px 0 6px; }
+.crowd-step-btn {
+  flex: 1 1 0;
+  margin-top: 0;
+  padding: 9px 14px;
+  background: #2A2A2A;
+  color: #F7F7F7;
+  border: 1px solid #D4AF37;
+  font-family: "Liberation Sans", Arial, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.crowd-step-btn:active { background: #163354; color: #D4AF37; }
+.laser-btn {
+  width: 100%;
+  margin-top: 0;
+  padding: 12px 16px;
+  background: #2A2A2A;
+  color: #D4AF37;
+  border: 1px solid #D4AF37;
+  font-family: "Liberation Sans", Arial, sans-serif;
+  font-weight: 700;
+}
+.laser-btn[aria-pressed="true"] {
+  background: #D4AF37;
+  color: #111111;
+  font-weight: 800;
+  animation: laser-pulse 1.6s ease-in-out infinite;
+}
+@keyframes laser-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.12), 0 0 18px rgba(212, 175, 55, 0.55); }
+}
+.laser-hint { margin: 6px 0 10px; color: var(--muted); font-size: 0.85rem; }
 .card-cab { --card-accent: rgba(212, 175, 55, 0.25); background: rgba(11, 31, 58, 0.45); }
 .card-cab input[type="range"] { accent-color: #D4AF37; }
 .card-meters { --card-accent: #2A2A2A; background: #163354; }

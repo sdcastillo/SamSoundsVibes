@@ -1,5 +1,5 @@
 (function () {
-  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix"];
+  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix", "crowd_octave", "crowd_sustain"];
   let toneExtra = { low_cut: 80, high_cut: 8000, preset: "" };
   let presetCatalog = [];
   const runState = document.querySelector("#run-state");
@@ -13,6 +13,7 @@
 
   let ws = null;
   let paramTimer = null;
+  let touchingCrowdOctave = false;
 
   function showError(message) {
     if (!message) {
@@ -24,8 +25,14 @@
     errorEl.textContent = message;
   }
 
+  function crowdOctaveText(value) {
+    const n = Math.max(0, Math.min(4, Math.round(Number(value) || 0)));
+    return n === 0 ? "0 · dry" : n + " · up " + n + " octave" + (n === 1 ? "" : "s");
+  }
+
   function formatParam(name, value) {
     const n = Number(value);
+    if (name === "crowd_octave") return crowdOctaveText(n);
     if (name === "delay_ms" || name === "wah_freq") return String(Math.round(n));
     return n.toFixed(2);
   }
@@ -53,6 +60,7 @@
     if (!params) return;
     PARAMS.forEach(function (name) {
       if (params[name] === undefined) return;
+      if (name === "crowd_octave" && touchingCrowdOctave) return;
       const el = document.querySelector("#" + name);
       if (!el) return;
       el.value = params[name];
@@ -72,6 +80,7 @@
       syncOctaveButtons(Number(params.octave_down) >= 0.5);
     }
     if (params.autowah !== undefined) syncAutowah(Number(params.autowah) >= 0.5);
+    if (params.crowd_sustain !== undefined) syncLaser(Number(params.crowd_sustain) >= 0.5);
   }
 
   function syncOctaveButtons(on) {
@@ -121,6 +130,58 @@
   if (autowahBtn) {
     autowahBtn.addEventListener("click", function () {
       setAutowah(autowahBtn.getAttribute("aria-pressed") !== "true");
+    });
+  }
+
+  function syncLaser(on) {
+    const btn = document.getElementById("laser-btn");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "LASER: ON — note holds until the next note" : "LASER: OFF";
+  }
+
+  function setLaser(on) {
+    const el = document.querySelector("#crowd_sustain");
+    if (el) el.value = on ? "1" : "0";
+    syncLaser(on);
+    clearTimeout(paramTimer);
+    paramTimer = setTimeout(pushParams, 30);
+  }
+
+  const laserBtn = document.getElementById("laser-btn");
+  if (laserBtn) {
+    laserBtn.addEventListener("click", function () {
+      setLaser(laserBtn.getAttribute("aria-pressed") !== "true");
+    });
+  }
+
+  function setCrowdOctave(value) {
+    const n = Math.max(0, Math.min(4, Math.round(Number(value) || 0)));
+    const el = document.querySelector("#crowd_octave");
+    if (el) el.value = String(n);
+    const label = document.querySelector("#out-crowd_octave");
+    if (label) label.textContent = crowdOctaveText(n);
+    clearTimeout(paramTimer);
+    paramTimer = setTimeout(pushParams, 30);
+  }
+
+  const crowdOctaveEl = document.querySelector("#crowd_octave");
+  if (crowdOctaveEl) {
+    crowdOctaveEl.addEventListener("pointerdown", function () { touchingCrowdOctave = true; });
+    crowdOctaveEl.addEventListener("focus", function () { touchingCrowdOctave = true; });
+    crowdOctaveEl.addEventListener("change", function () { touchingCrowdOctave = false; });
+    crowdOctaveEl.addEventListener("blur", function () { touchingCrowdOctave = false; });
+  }
+  const crowdOctUp = document.getElementById("crowd-oct-up");
+  if (crowdOctUp) {
+    crowdOctUp.addEventListener("click", function () {
+      setCrowdOctave(Number(crowdOctaveEl ? crowdOctaveEl.value : 0) + 1);
+    });
+  }
+  const crowdOctDn = document.getElementById("crowd-oct-dn");
+  if (crowdOctDn) {
+    crowdOctDn.addEventListener("click", function () {
+      setCrowdOctave(Number(crowdOctaveEl ? crowdOctaveEl.value : 0) - 1);
     });
   }
 
@@ -345,6 +406,9 @@
       }
       if (name === "autowah") {
         syncAutowah(parseFloat(el.value) >= 0.5);
+      }
+      if (name === "crowd_sustain") {
+        syncLaser(parseFloat(el.value) >= 0.5);
       }
       clearTimeout(paramTimer);
       paramTimer = setTimeout(pushParams, 80);
