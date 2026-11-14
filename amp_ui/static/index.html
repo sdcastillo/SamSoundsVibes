@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="keywords" content="artificial intelligence, superintelligence, SI">
   <title>Guitar Amp | SamSoundsVibes</title>
-  <link rel="stylesheet" href="static/app.css?v=theme4">
+  <link rel="stylesheet" href="static/app.css?v=gestures1">
   <link rel="stylesheet" href="static/practice.css?v=theme4">
   <link rel="stylesheet" href="static/staff-lab.css?v=theme4">
   <link rel="stylesheet" href="static/song-studio.css?v=theme4">
@@ -28,6 +28,43 @@
       <span id="clip-in" class="pill clip-pill" hidden>Input clip</span>
       <span id="clip-out" class="pill clip-pill" hidden>Output limit</span>
       <span id="handoff-readout" class="detail">Underruns 0 · Overruns 0 · Xruns 0 · Drift 0</span>
+    </section>
+
+    <section class="panel guitar-cues" aria-label="Guitar-to-Text">
+      <h2>Guitar-to-Text</h2>
+      <p id="gesture-status" class="gesture-status">Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.</p>
+      <div class="gesture-latest-row">
+        <p id="gesture-latest" class="gesture-latest" aria-live="polite">—</p>
+        <button type="button" id="gesture-copy" class="secondary">Copy</button>
+      </div>
+      <div class="gesture-table-wrap">
+        <table class="gesture-map">
+          <thead>
+            <tr><th>Play</th><th>Text cue</th><th>Guitar tab</th></tr>
+          </thead>
+          <tbody id="gesture-map-body">
+            <tr data-cue="status update"><td>E A D</td><td>status update</td><td>e|--0--5--10--|</td></tr>
+            <tr data-cue="next chapter"><td>G B E</td><td>next chapter</td><td>e|--3--7--12--|</td></tr>
+            <tr data-cue="next field guide promo draft"><td>A C E</td><td>next field guide promo draft</td><td>e|--5--8--12--|</td></tr>
+            <tr data-cue="quick security check"><td>E G B</td><td>quick security check</td><td>e|--0--3--7---|</td></tr>
+            <tr data-cue="election forecast summary"><td>D F# A</td><td>election forecast summary</td><td>D|--0--4--7---|</td></tr>
+            <tr data-cue="keep going"><td>C E G</td><td>keep going</td><td>e|--8--12--15-|</td></tr>
+            <tr data-cue="next"><td>G B D</td><td>next</td><td>e|--3--7--10--|</td></tr>
+            <tr data-cue="show me"><td>A C# E</td><td>show me</td><td>e|--5--9--12--|</td></tr>
+            <tr data-cue="fix it"><td>E G# B</td><td>fix it</td><td>e|--0--4--7---|</td></tr>
+            <tr data-cue="render"><td>D F A</td><td>render</td><td>D|--0--3--7---|</td></tr>
+            <tr data-cue="pause"><td>B D F#</td><td>pause</td><td>e|--7--10--14-|</td></tr>
+            <tr data-cue="status update"><td>Hold E2 ~1.5s</td><td>status update</td><td>E|--0--|</td></tr>
+            <tr data-cue="next chapter"><td>Hold A2 ~1.5s</td><td>next chapter</td><td>A|--0--|</td></tr>
+            <tr data-cue="start recording"><td>Hold D3 ~1.5s</td><td>start recording</td><td>D|--0--|</td></tr>
+            <tr data-cue="next field guide promo draft"><td>Hold G3 ~1.5s</td><td>next field guide promo draft</td><td>G|--0--|</td></tr>
+            <tr data-cue="quick security check"><td>Hold B3 ~1.5s</td><td>quick security check</td><td>B|--0--|</td></tr>
+            <tr data-cue="election forecast summary"><td>Hold E4 ~1.5s</td><td>election forecast summary</td><td>e|--0--|</td></tr>
+            <tr data-cue="yes"><td>E picked 3 times</td><td>yes</td><td>e|--0--0--0--|</td></tr>
+            <tr data-cue="no"><td>B picked 3 times</td><td>no</td><td>B|--0--0--0--|</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <div class="mode-tabs" role="tablist" aria-label="Amp sections">
@@ -626,7 +663,7 @@
   </main>
   <script src="static/practice-theory.js?v=theme4"></script>
   <script src="static/staff-core.js?v=theme4"></script>
-  <script src="static/app.js?v=autowah1"></script>
+  <script src="static/app.js?v=gestures1"></script>
   <script src="static/staff-lab.js?v=theme4"></script>
   <script src="static/practice.js?v=theme4"></script>
   <script src="static/song-midi.js?v=theme4"></script>

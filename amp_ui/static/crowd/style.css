@@ -130,3 +130,57 @@ input[type="range"] {
 }
 
 .note { margin: 0; color: var(--muted); font-size: 14px; }
+
+.cues {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cue-latest {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#cue-copy { min-height: 64px; background: #3a2418; }
+
+.cue-scroll {
+  max-height: 240px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 14px;
+  background: #1a100c;
+}
+
+.cue-map {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.cue-map th,
+.cue-map td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.cue-map th { color: var(--gold); font-size: 12px; letter-spacing: 0.04em; }
+
+.cue-map td:nth-child(3) { font-family: ui-monospace, "Cascadia Code", monospace; }
+
+.cue-map tr.is-current td {
+  background: rgba(231, 177, 90, 0.22);
+  color: var(--text);
+  font-weight: 800;
+}

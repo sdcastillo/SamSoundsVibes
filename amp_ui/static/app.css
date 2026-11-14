@@ -396,6 +396,72 @@ meter {
   font-size: 0.82rem;
 }
 
+.guitar-cues {
+  margin: 0 0 18px;
+}
+
+.gesture-status {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+
+.gesture-latest-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.gesture-latest {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.gesture-latest-row button {
+  margin-top: 0;
+  flex: 0 0 auto;
+}
+
+.gesture-table-wrap {
+  overflow-x: auto;
+}
+
+.gesture-map {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.gesture-map th,
+.gesture-map td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(163, 217, 217, 0.25);
+  white-space: nowrap;
+}
+
+.gesture-map th {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.gesture-map td:nth-child(3) {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+}
+
+.gesture-map tr.is-current td {
+  background: rgba(216, 159, 88, 0.22);
+  color: var(--text);
+  font-weight: 700;
+}
+
 .tuner {
   margin-bottom: 18px;
 }

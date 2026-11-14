@@ -4,6 +4,8 @@
 
 Crowd Fx is a remote for this amp, heard in the headphones. The page is http://127.0.0.1:8790/crowd while `bash scripts/start-amp-ui.sh` is running. On an iPhone, start that same UI with `AMP_UI_HOST=0.0.0.0` and open `http://<this-machine>:8790/crowd`. The Scarlett is still the guitar input. The phone only posts `crowd_scratch`, `crowd_octave`, and `crowd_sustain`. The guitar-to-text controller stays a separate step.
 
+The same page shows the controller's cues from ~/guitar_controller/commands.log and does not listen to the guitar itself.
+
 The Scarlett Solo samples the string. `guitar_amp_engine.py` changes those samples. The Logi headset turns the result back into moving air. This note is the path between those two waves, and where convolution and Fourier math actually sit in the code.
 
 A sound in the room is air pressure changing over time. The interface measures that pressure 48,000 times a second and stores each measurement as a number. Those numbers are the signal. Every stage below is a rule for making a new list of numbers from the old one. At the end, the headset’s converter turns the numbers into voltage, the driver moves, and the air pressure in your ear is a new wave.

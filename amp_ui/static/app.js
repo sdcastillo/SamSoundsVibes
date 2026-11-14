@@ -799,4 +799,81 @@
   loadFactoryPresets();
   api("/api/status").then(applyStatus).catch(function () {});
   connectWs();
+
+  const gestureStatus = document.querySelector("#gesture-status");
+  const gestureLatest = document.querySelector("#gesture-latest");
+  const gestureCopy = document.querySelector("#gesture-copy");
+  const gestureBody = document.querySelector("#gesture-map-body");
+  const gestureIdle = "Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.";
+  let latestCueText = "";
+
+  function paintGestureMap(rows) {
+    if (!gestureBody || !rows || !rows.length) return;
+    gestureBody.textContent = "";
+    rows.forEach(function (row) {
+      const tr = document.createElement("tr");
+      tr.setAttribute("data-cue", row.cue || "");
+      ["play", "cue", "tab"].forEach(function (key) {
+        const td = document.createElement("td");
+        td.textContent = row[key] || "";
+        tr.appendChild(td);
+      });
+      gestureBody.appendChild(tr);
+    });
+  }
+
+  function highlightGesture(text) {
+    if (!gestureBody) return;
+    gestureBody.querySelectorAll("tr").forEach(function (row) {
+      row.classList.toggle("is-current", Boolean(text) && row.getAttribute("data-cue") === text);
+    });
+  }
+
+  function paintGestures(data) {
+    if (data && data.map) paintGestureMap(data.map);
+    const cues = (data && data.cues) || [];
+    const latest = cues.length ? cues[cues.length - 1] : null;
+    latestCueText = latest ? latest.text : "";
+    if (gestureLatest) gestureLatest.textContent = latestCueText || "—";
+    highlightGesture(latestCueText);
+    if (gestureStatus) {
+      gestureStatus.textContent = data && data.listening
+        ? "Listening on the Scarlett"
+        : gestureIdle;
+    }
+  }
+
+  function pollGestures() {
+    fetch("/api/gestures")
+      .then(function (response) { return response.json(); })
+      .then(paintGestures)
+      .catch(function () {
+        if (gestureStatus) gestureStatus.textContent = gestureIdle;
+      });
+  }
+
+  if (gestureCopy) {
+    gestureCopy.addEventListener("click", function () {
+      if (!latestCueText) return;
+      const done = function () {
+        gestureCopy.textContent = "Copied";
+        setTimeout(function () { gestureCopy.textContent = "Copy"; }, 1200);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(latestCueText).then(done).catch(function () {});
+        return;
+      }
+      const area = document.createElement("textarea");
+      area.value = latestCueText;
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      area.remove();
+    });
+  }
+
+  if (gestureLatest) {
+    pollGestures();
+    setInterval(pollGestures, 1000);
+  }
 })();

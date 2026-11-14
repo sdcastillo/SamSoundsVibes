@@ -105,6 +105,67 @@ async function poll() {
   }
 }
 
+const cueStatus = document.querySelector("#cue-status");
+const cueLatest = document.querySelector("#cue-latest");
+const cueCopy = document.querySelector("#cue-copy");
+const cueMap = document.querySelector("#cue-map");
+const cueIdle = "Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.";
+let latestCueText = "";
+
+function paintCueMap(rows) {
+  if (!cueMap || !rows) return;
+  cueMap.textContent = "";
+  rows.forEach((row) => {
+    const tr = document.createElement("tr");
+    tr.dataset.cue = row.cue || "";
+    ["play", "cue", "tab"].forEach((key) => {
+      const td = document.createElement("td");
+      td.textContent = row[key] || "";
+      tr.appendChild(td);
+    });
+    cueMap.appendChild(tr);
+  });
+}
+
+function paintCues(data) {
+  if (data && data.map) paintCueMap(data.map);
+  const cues = (data && data.cues) || [];
+  const latest = cues.length ? cues[cues.length - 1] : null;
+  latestCueText = latest ? latest.text : "";
+  if (cueLatest) cueLatest.textContent = latestCueText || "—";
+  if (cueMap) {
+    cueMap.querySelectorAll("tr").forEach((row) => {
+      row.classList.toggle("is-current", Boolean(latestCueText) && row.dataset.cue === latestCueText);
+    });
+  }
+  if (cueStatus) {
+    cueStatus.textContent = data && data.listening ? "Listening on the Scarlett" : cueIdle;
+  }
+}
+
+async function pollCues() {
+  try {
+    paintCues(await fetch("/api/gestures").then((response) => response.json()));
+  } catch (error) {
+    if (cueStatus) cueStatus.textContent = cueIdle;
+  }
+}
+
+if (cueCopy) {
+  cueCopy.addEventListener("click", async () => {
+    if (!latestCueText) return;
+    try {
+      await navigator.clipboard.writeText(latestCueText);
+      cueCopy.textContent = "Copied";
+      setTimeout(() => { cueCopy.textContent = "Copy"; }, 1200);
+    } catch (error) {
+      cueCopy.textContent = "Copy";
+    }
+  });
+}
+
 paintOctave(0);
 poll();
 setInterval(poll, 1000);
+pollCues();
+setInterval(pollCues, 1000);
