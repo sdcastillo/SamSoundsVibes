@@ -1,22 +1,28 @@
 :root {
   color-scheme: dark;
-  --bg: #120c09;
-  --panel: #24160f;
-  --line: rgba(255, 214, 160, 0.16);
-  --gold: #e7b15a;
-  --saber: #7dffe1;
-  --text: #f6efe4;
-  --muted: #cbb8a2;
-  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  --bg: #0B1F3A;
+  --panel: #163354;
+  --line: rgba(212, 175, 55, 0.45);
+  --black: #111111;
+  --charcoal: #2A2A2A;
+  --navy-panel: #163354;
+  --gold: #D4AF37;
+  --saber: #D4AF37;
+  --text: #F7F7F7;
+  --muted: rgba(247, 247, 247, 0.72);
+  font-family: "Liberation Sans", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
-  background:
-    radial-gradient(1200px 500px at 50% -10%, #3a2418 0%, transparent 55%),
-    var(--bg);
+  background-color: #0B1F3A;
+  background-image:
+    linear-gradient(45deg, rgba(22, 51, 84, 0.5) 25%, transparent 25%, transparent 75%, rgba(22, 51, 84, 0.5) 75%),
+    linear-gradient(45deg, rgba(22, 51, 84, 0.5) 25%, transparent 25%, transparent 75%, rgba(22, 51, 84, 0.5) 75%);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
   color: var(--text);
   min-height: 100%;
 }
@@ -46,6 +52,8 @@ button, input { font: inherit; color: inherit; }
   gap: 12px;
 }
 
+.brand-row { display: flex; align-items: center; gap: 10px; }
+.brand-rook { width: 40px; height: 40px; border: 1px solid #D4AF37; border-radius: 6px; }
 .brand {
   margin: 0;
   letter-spacing: 0.16em;
@@ -54,12 +62,12 @@ button, input { font: inherit; color: inherit; }
   color: var(--gold);
 }
 
-h1, h2 { font-weight: 700; letter-spacing: -0.03em; }
+h1, h2 { font-family: "Liberation Sans", Arial, sans-serif; font-weight: 700; letter-spacing: 0; }
 h1 { margin: 0; font-size: 32px; }
 h2 { margin: 0; font-size: 18px; }
 
 .back {
-  color: #2a1608;
+  color: #111111;
   background: var(--gold);
   text-decoration: none;
   font-weight: 800;
@@ -72,21 +80,22 @@ h2 { margin: 0; font-size: 18px; }
   margin: 0;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #1a100c;
+  background: #111111;
   color: var(--muted);
   line-height: 1.4;
 }
 
 .status.warn {
-  color: #ffd0a8;
-  border: 1px solid rgba(255, 122, 47, 0.45);
+  color: #F7F7F7;
+  border: 1px solid rgba(212, 175, 55, 0.65);
 }
 
 .crowd { display: flex; flex-direction: column; gap: 12px; }
 
 .fx-card {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid #2A2A2A;
+  border-left: 4px solid #D4AF37;
   border-radius: 22px;
   padding: 16px;
   display: flex;
@@ -104,11 +113,12 @@ h2 { margin: 0; font-size: 18px; }
   font-weight: 800;
 }
 
-.dj { background: #3a2418; }
-.dj.on { background: var(--gold); color: #2a1608; }
+.dj { background: #111111; border: 2px solid #D4AF37; box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.18), 0 0 22px rgba(212, 175, 55, 0.25); }
+.dj.on { background: var(--gold); color: #111111; animation: dj-pulse 1s ease-in-out infinite; }
+@keyframes dj-pulse { 0%,100% { box-shadow: 0 0 0 4px rgba(212,175,55,.25);} 50% { box-shadow: 0 0 0 10px rgba(212,175,55,.08);} }
 
-.saber { background: #12332c; }
-.saber.on { background: var(--saber); color: #06241c; }
+.saber { background: #111111; border: 2px solid #2A2A2A; }
+.saber.on { background: #D4AF37; color: #111111; border-color: #D4AF37; }
 
 .octave-row {
   display: grid;
@@ -120,7 +130,7 @@ h2 { margin: 0; font-size: 18px; }
 .step {
   min-height: 64px;
   font-size: 16px;
-  background: #3a2418;
+  background: #2A2A2A;
 }
 
 input[type="range"] {
@@ -133,7 +143,8 @@ input[type="range"] {
 
 .cues {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid #2A2A2A;
+  border-left: 4px solid #D4AF37;
   border-radius: 22px;
   padding: 16px;
   display: flex;
@@ -172,14 +183,14 @@ input[type="range"] {
   font-weight: 700;
 }
 
-#cue-copy { min-height: 64px; background: #3a2418; }
+#cue-copy { min-height: 64px; background: #2A2A2A; border: 1px solid #D4AF37; color: #F7F7F7; }
 
 .cue-scroll {
   max-height: 240px;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 14px;
-  background: #1a100c;
+  background: #111111;
 }
 
 .cue-map {
@@ -201,7 +212,7 @@ input[type="range"] {
 .cue-map td:nth-child(3) { font-family: ui-monospace, "Cascadia Code", monospace; }
 
 .cue-map tr.is-current td {
-  background: rgba(231, 177, 90, 0.22);
+  background: rgba(212, 175, 55, 0.22);
   color: var(--text);
   font-weight: 800;
 }
