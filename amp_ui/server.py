@@ -56,7 +56,7 @@ except ImportError as error:
     )
     raise SystemExit(1) from error
 
-from video_take import (  # noqa: E402
+from amp_ui.video_take import (  # noqa: E402
     MAX_UPLOAD_BYTES,
     VideoTakeStore,
     estimate_clock_offset_ms,
