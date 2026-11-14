@@ -32,8 +32,8 @@
         <button type="button" id="stop" class="secondary" disabled>Stop</button>
         <label class="block-size" for="blocksize">Block size
           <select id="blocksize" aria-label="Audio block size">
-            <option value="256">256 · lower latency</option>
-            <option value="512" selected>512 · fewer xruns</option>
+            <option value="256" selected>256 · lower latency</option>
+            <option value="512">512 · fewer xruns</option>
           </select>
         </label>
         <label class="block-size" for="type-at-cursor">
@@ -45,6 +45,7 @@
 
     <section class="status-bar" aria-live="polite">
       <span id="run-state" class="pill stopped">Stopped</span>
+      <span id="latency-badge" class="pill latency-badge" hidden aria-label="Round-trip latency"></span>
       <span id="run-detail" class="detail"></span>
       <span id="ws-state" class="detail">Connecting…</span>
       <span id="practice-pill" class="pill practice-pill" hidden>Track playing</span>

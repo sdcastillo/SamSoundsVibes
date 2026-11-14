@@ -431,3 +431,19 @@ body { background: #0B1F3A; color: #F7F7F7; }
 #rig-panels .xy-cc {
   color: #78E6FF;
 }
+
+.latency-badge.latency-ok {
+  background: #163354;
+  color: #78E6FF;
+  border: 1px solid #D4AF37;
+}
+.latency-badge.latency-warn {
+  background: #3d2e10;
+  color: #F2D06B;
+  border: 1px solid #D4AF37;
+}
+.latency-badge.latency-bad {
+  background: #4a1c1c;
+  color: #F7F7F7;
+  border: 1px solid #B03A3A;
+}

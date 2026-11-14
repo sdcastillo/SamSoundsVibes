@@ -9,6 +9,7 @@
   let toneExtra = { low_cut: 80, high_cut: 8000, preset: "" };
   let presetCatalog = [];
   const runState = document.querySelector("#run-state");
+  const latencyBadge = document.querySelector("#latency-badge");
   const runDetail = document.querySelector("#run-detail");
   const wsState = document.querySelector("#ws-state");
   const errorEl = document.querySelector("#error");
@@ -370,12 +371,33 @@
     }
   }
 
+  function applyLatencyBadge(status) {
+    if (!latencyBadge) return;
+    const running = status && status.running;
+    const total = status && status.total_latency_ms;
+    if (!running || total === undefined || total === null) {
+      latencyBadge.hidden = true;
+      latencyBadge.textContent = "";
+      latencyBadge.className = "pill latency-badge";
+      return;
+    }
+    const ms = Number(total);
+    const path = (status.audio_path || "").replace(/-/g, " ");
+    latencyBadge.hidden = false;
+    latencyBadge.textContent = Math.round(ms) + " ms" + (path ? " · " + path : "");
+    let tier = "latency-ok";
+    if (ms > 60) tier = "latency-bad";
+    else if (ms >= 35) tier = "latency-warn";
+    latencyBadge.className = "pill latency-badge " + tier;
+  }
+
   function applyStatus(status) {
     const running = status && status.running;
     runState.textContent = running ? "Running" : "Stopped";
     runState.className = "pill " + (running ? "running" : "stopped");
     startBtn.disabled = running;
     stopBtn.disabled = !running;
+    applyLatencyBadge(status);
     if (status && status.config && status.config.input_name) {
       const auto = status.config.auto_detected ? " (auto)" : "";
       runDetail.textContent = running

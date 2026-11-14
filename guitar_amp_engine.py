@@ -928,27 +928,213 @@ INPUT_CLIP_LEVEL = np.float32(0.98)
 # Scarlett input and the headset output are different USB clocks. 21 ms matches
 # a safe PipeWire quantum and is enough to ride out a late block without
 # splicing zeros into the guitar.
-PW_PLAYBACK_LATENCY = "21ms"
+PW_PLAYBACK_LATENCY = "256/48000"
 JITTER_TARGET_MS = 21.0
 JITTER_MAX_MS = 85.0
-JITTER_BLOCKS_TARGET = 2.75
+JITTER_BLOCKS_INITIAL = 2.0
+JITTER_BLOCKS_MIN = 1.25
+JITTER_BLOCKS_MAX = 4.0
+JITTER_BLOCKS_TARGET = JITTER_BLOCKS_INITIAL
+_PW_CAT_CAPS = None
 
 
-def _pw_playback_latency_ms():
-    text = str(PW_PLAYBACK_LATENCY).strip().lower()
+def _pipewire_latency_spec():
+    return (
+        os.environ.get("PIPEWIRE_LATENCY")
+        or os.environ.get("PW_LATENCY")
+        or PW_PLAYBACK_LATENCY
+    ).strip()
+
+
+def _parse_pw_latency_ms(spec, rate=48000):
+    text = str(spec).strip().lower()
+    if "/" in text:
+        left, right = text.split("/", 1)
+        try:
+            frames = float(left.strip())
+            denom = right.strip()
+            if denom.replace(".", "", 1).isdigit() and float(denom) > 1000.0:
+                hz = float(denom)
+            else:
+                hz = float(rate)
+            return 1000.0 * frames / max(1.0, hz)
+        except ValueError:
+            pass
     if text.endswith("ms"):
         try:
             return float(text[:-2].strip())
         except ValueError:
             pass
-    return 21.0
+    return 5.333
 
 
-def jitter_target_ms(blocksize, rate):
-    """Cushion of a few blocks so ~40 ms spikes do not underrun pw-cat."""
+def _pw_playback_latency_ms(rate=48000):
+    return _parse_pw_latency_ms(_pipewire_latency_spec(), rate)
+
+
+def _pw_quantum_latency_ms(rate=48000):
+    quantum = os.environ.get("PIPEWIRE_QUANTUM", "").strip()
+    if quantum.isdigit():
+        return 1000.0 * int(quantum) / float(max(1, rate))
+    return _pw_playback_latency_ms(rate)
+
+
+def _pipewire_child_env():
+    env = os.environ.copy()
+    if "PIPEWIRE_LATENCY" not in env:
+        env["PIPEWIRE_LATENCY"] = _pipewire_latency_spec() or "256/48000"
+    if "PIPEWIRE_QUANTUM" not in env:
+        env["PIPEWIRE_QUANTUM"] = "256"
+    return env
+
+
+def _pw_cat_capabilities():
+    global _PW_CAT_CAPS
+    if _PW_CAT_CAPS is not None:
+        return _PW_CAT_CAPS
+    caps = {"record": False, "playback": False}
+    try:
+        result = subprocess.run(
+            ["pw-cat", "--help"],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        text = f"{result.stdout or ''}\n{result.stderr or ''}"
+        caps["record"] = "--record" in text
+        caps["playback"] = "--playback" in text
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    _PW_CAT_CAPS = caps
+    return caps
+
+
+def _build_pw_cat_record_cmd(source, rate, channels, latency=None):
+    latency = latency or _pipewire_latency_spec()
+    ch = max(1, int(channels))
+    channel_map = "FL,FR" if ch > 1 else "MONO"
+    return [
+        "pw-cat",
+        "--record",
+        "--raw",
+        "--rate",
+        str(rate),
+        "--channels",
+        str(ch),
+        "--channel-map",
+        channel_map,
+        "--format",
+        "f32",
+        "--latency",
+        latency,
+        "--target",
+        source,
+        "--properties",
+        "application.name=GuitarAmpCapture",
+        "-",
+    ]
+
+
+def jitter_target_ms(blocksize, rate, target_blocks=None):
     rate = max(1, int(rate))
     blocksize = max(1, int(blocksize))
-    return 1000.0 * float(blocksize) * float(JITTER_BLOCKS_TARGET) / float(rate)
+    blocks = float(JITTER_BLOCKS_INITIAL if target_blocks is None else target_blocks)
+    return 1000.0 * float(blocksize) * blocks / float(rate)
+
+
+def compose_total_latency_ms(audio_path, rate, blocksize, input_ms, output_ms, jitter_snap):
+    rate = max(1, int(rate))
+    blocksize = max(1, int(blocksize))
+    block_ms = 1000.0 * blocksize / float(rate)
+    in_ms = float(input_ms) if input_ms is not None else _pw_quantum_latency_ms(rate)
+    if output_ms is not None:
+        return round(in_ms + block_ms + float(output_ms), 2)
+    jitter_ms = 0.0
+    if jitter_snap:
+        jitter_ms = float(jitter_snap.get("target_ms") or 0.0)
+        if jitter_ms <= 0.0:
+            target = int(jitter_snap.get("target") or 0)
+            if target > 0:
+                jitter_ms = 1000.0 * target / float(rate)
+    path = str(audio_path or "")
+    if path in ("pipewire-native", "split-pw"):
+        out_ms = _pw_playback_latency_ms(rate) + jitter_ms
+    elif path == "pulse-duplex":
+        out_ms = jitter_ms
+    else:
+        out_ms = jitter_ms
+    return round(in_ms + block_ms + out_ms, 2)
+
+
+def _bench_render_budget(config, rate, blocksize, warmup=8, blocks=28):
+    """Return True if mean render time stays under ~85% of block duration."""
+    try:
+        amp = FastAmp(
+            rate,
+            config["delay_ms"],
+            config["feedback"],
+            config["mix"],
+            config["drive"],
+            config["volume"],
+            wah_mix=float(config.get("wah_mix", 0.0)),
+            wah_q=float(config.get("wah_q", 5.0)),
+            wah_freq=float(config.get("wah_freq", 900.0)),
+            bass=float(config.get("bass", 0.5)),
+            mid=float(config.get("mid", 0.5)),
+            treble=float(config.get("treble", 0.5)),
+            presence=float(config.get("presence", 0.5)),
+            ir=str(config.get("ir") or ""),
+            ir_mix=float(config.get("ir_mix", 0.0)),
+            low_cut=float(config.get("low_cut", 80.0)),
+            high_cut=float(config.get("high_cut", 8000.0)),
+            crowd_octave=int(config.get("crowd_octave", 0) or 0),
+            crowd_sustain=int(config.get("crowd_sustain", 0) or 0),
+            volume_swell=float(config.get("volume_swell", 0.0) or 0.0),
+            chorus_mix=float(config.get("chorus_mix", 0.0)),
+            phaser_mix=float(config.get("phaser_mix", 0.0)),
+            noise_gate=float(config.get("noise_gate", 0.25)),
+        )
+    except Exception:
+        return False
+    amp.blocksize = blocksize
+    amp.signaled = True
+    amp.signaled_out = True
+    budget_s = blocksize / float(rate)
+    phase = 0.0
+    for burst in (False, True):
+        for _ in range(warmup if not burst else blocks):
+            t = (np.arange(blocksize) + phase) / float(rate)
+            mono = (np.sin(2 * np.pi * 220 * t) * (0.25 if burst else 0.05)).astype(np.float32)
+            phase += blocksize
+            indata = np.column_stack((mono, mono * 0.02)).astype(np.float32)
+            amp._run_render_block(indata, blocksize)
+    with amp._cb_lock:
+        count = amp._cb_count
+        total = amp._cb_total_s
+    if count < blocks:
+        return True
+    mean_s = total / float(count)
+    return mean_s <= budget_s * 0.85
+
+
+def select_session_blocksize(config, rate):
+    requested = config.get("blocksize")
+    env_block = os.environ.get("AMP_BLOCKSIZE")
+    base = int(requested if requested is not None else (env_block if env_block else 256))
+    if base not in (256, 512):
+        base = 256
+    if base == 512:
+        return 512
+    if not _config_prefers_large_block(config):
+        return 256
+    if not laser_numba_active():
+        print("Heavy preset without numba LASER: blocksize=512", flush=True)
+        return 512
+    if _bench_render_budget(config, rate, 256):
+        return 256
+    print("Heavy preset: render bench exceeded 256 budget; blocksize=512", flush=True)
+    return 512
 
 
 def _lowpass_kernel(factor, taps):
@@ -1093,16 +1279,17 @@ def _widen_playback_pipe(fd, frame_bytes):
 class JitterBuffer:
     """Sample FIFO between the capture clock and the PipeWire playback clock.
 
-    Playback starts once fill reaches target (~2.75 blocks). After that, drift
-    is corrected by resampling each pull with a proportional ratio (±0.2%) so
-    correction is spread across samples instead of dropping whole blocks.
+    Target depth starts near two blocks and adapts: shrinks toward ~1.25 blocks
+    when stable, grows in half-block steps on underrun (cap ~4 blocks).
     """
 
     def __init__(self, rate, channels=2, target_ms=JITTER_TARGET_MS, max_ms=JITTER_MAX_MS, blocksize=0):
         self.rate = max(1, int(rate))
         self.channels = int(channels)
+        self._blocksize = max(0, int(blocksize))
+        self._target_blocks = float(JITTER_BLOCKS_INITIAL)
         if blocksize > 0:
-            target_ms = jitter_target_ms(blocksize, self.rate)
+            target_ms = jitter_target_ms(blocksize, self.rate, self._target_blocks)
         self.target = max(1, int(round(self.rate * float(target_ms) / 1000.0)))
         raw_cap = max(self.target * 4, int(round(self.rate * float(max_ms) / 1000.0)))
         capacity = 1
@@ -1123,12 +1310,39 @@ class JitterBuffer:
         self.last = np.zeros(self.channels, dtype=np.float32)
         self.primed = False
         self._need_resume = False
+        self._stable_pulls = 0
+
+    def set_initial_target_blocks(self, blocks):
+        self._target_blocks = float(np.clip(blocks, JITTER_BLOCKS_MIN, JITTER_BLOCKS_MAX))
+        if self._blocksize > 0:
+            self._apply_target_samples(self._blocksize)
+
+    def _apply_target_samples(self, blocksize):
+        blocksize = max(1, int(blocksize))
+        target = max(1, int(round(blocksize * self._target_blocks)))
+        with self.lock:
+            self.target = target
 
     def retarget_for_blocksize(self, blocksize):
         blocksize = max(1, int(blocksize))
-        target = max(1, int(round(self.rate * jitter_target_ms(blocksize, self.rate) / 1000.0)))
-        with self.lock:
-            self.target = target
+        self._blocksize = blocksize
+        self._apply_target_samples(blocksize)
+
+    def _adapt_after_pull(self, mode):
+        if mode == "underrun":
+            self._target_blocks = min(JITTER_BLOCKS_MAX, self._target_blocks + 0.5)
+            self._stable_pulls = 0
+            if self._blocksize > 0:
+                self._apply_target_samples(self._blocksize)
+            return
+        if mode == "wait":
+            return
+        self._stable_pulls += 1
+        if self._stable_pulls >= 48 and self._target_blocks > JITTER_BLOCKS_MIN:
+            self._target_blocks = max(JITTER_BLOCKS_MIN, self._target_blocks - 0.25)
+            self._stable_pulls = 0
+            if self._blocksize > 0:
+                self._apply_target_samples(self._blocksize)
 
     def snapshot(self):
         with self.lock:
@@ -1143,6 +1357,8 @@ class JitterBuffer:
                 "drift_samples_stretched": self.drift_samples_stretched,
                 "fill": fill,
                 "target": target,
+                "target_blocks": round(self._target_blocks, 3),
+                "target_ms": 1000.0 * target / float(self.rate),
                 "fill_ms": 1000.0 * fill / float(self.rate),
                 "fill_ratio": (fill / float(target)) if target else 0.0,
             }
@@ -1226,24 +1442,27 @@ class JitterBuffer:
                 mode = "stretch"
             if fill < count:
                 have = fill
-                got = self._read_unlocked(have) if have else np.zeros((0, self.channels), dtype=np.float32)
+                partial = self._read_unlocked(have) if have else np.zeros((0, self.channels), dtype=np.float32)
                 self.underruns += 1
-                played = _conceal_underrun(got, count, self.last)
-                if played.shape[0]:
-                    self.last = played[-1].copy()
+                got = _conceal_underrun(partial, count, self.last)
+                if got.shape[0]:
+                    self.last = got[-1].copy()
                 self._need_resume = True
-                return played, "underrun"
-            got = self._read_unlocked(src_n)
-            adjust = src_n - count
-            if adjust > 0:
-                self.drift_samples_trimmed += adjust
-                self.drift_drops += 1
-            elif adjust < 0:
-                self.drift_samples_stretched += -adjust
-                self.drift_adds += 1
-            resume = self._need_resume
-            anchor = self.last.copy()
-        if src_n != count:
+                mode = "underrun"
+                resume = False
+                anchor = self.last.copy()
+            else:
+                got = self._read_unlocked(src_n)
+                adjust = src_n - count
+                if adjust > 0:
+                    self.drift_samples_trimmed += adjust
+                    self.drift_drops += 1
+                elif adjust < 0:
+                    self.drift_samples_stretched += -adjust
+                    self.drift_adds += 1
+                resume = self._need_resume
+                anchor = self.last.copy()
+        if mode != "underrun" and src_n != count:
             got = _resample_rows(got, count)
         if resume:
             got = _fade_in(got, anchor)
@@ -1251,6 +1470,7 @@ class JitterBuffer:
             with self.lock:
                 self.last = got[-1].copy()
                 self._need_resume = False
+        self._adapt_after_pull(mode)
         return got, mode
 
 
@@ -1791,6 +2011,8 @@ class FastAmp:
             "pre": 0.0,
         }
         self._duplex_mode = False
+        self.audio_path = "unknown"
+        self._native_pw_capture = False
         self.pre_peak = 0.0
         self.cab_peak = 0.0
         self._tune_len = 16384
@@ -3180,8 +3402,13 @@ class FastAmp:
         )
         self.meters["jitter_ms"] = play["fill_ms"]
         self.meters["jitter"] = play["fill_ratio"]
-        if not self._duplex_mode:
-            self.output_latency_ms = round(_pw_playback_latency_ms() + float(play["fill_ms"]), 3)
+        if not self._duplex_mode and not self._native_pw_capture:
+            jitter_ms = float(play.get("target_ms") or play["fill_ms"])
+            self.output_latency_ms = round(_pw_playback_latency_ms(self.samplerate) + jitter_ms, 3)
+        elif self._native_pw_capture:
+            jitter_ms = float(play.get("target_ms") or play["fill_ms"])
+            self.output_latency_ms = round(_pw_playback_latency_ms(self.samplerate) + jitter_ms, 3)
+        self.meters["jitter_target_blocks"] = play.get("target_blocks", JITTER_BLOCKS_INITIAL)
         self.meters["xruns"] = self.xruns
 
     def _note_output_peak(self, block):
@@ -3296,7 +3523,7 @@ class FastAmp:
                 self._cb_overruns += 1
         return result
 
-    def input_callback(self, indata, frames, time_info, status):
+    def feed_input_block(self, indata, frames, status=0):
         if status:
             self.xruns += 1
             self.meters["xruns"] = self.xruns
@@ -3308,6 +3535,9 @@ class FastAmp:
                 flush=True,
             )
         self._sync_handoff_meters()
+
+    def input_callback(self, indata, frames, time_info, status):
+        self.feed_input_block(indata, frames, status=status)
 
     def duplex_callback(self, indata, outdata, frames, time_info, status):
         if status:
@@ -3468,7 +3698,7 @@ class FastAmp:
                 "--format",
                 "f32",
                 "--latency",
-                PW_PLAYBACK_LATENCY,
+                _pipewire_latency_spec(),
                 "--volume",
                 "1",
                 "--target",
@@ -3478,7 +3708,13 @@ class FastAmp:
                 "-",
             ]
             print(f"OBS capture: {sink}.monitor", flush=True)
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                bufsize=0,
+                env=_pipewire_child_env(),
+            )
             threading.Thread(target=_drain_stderr, args=(proc,), daemon=True).start()
             _widen_playback_pipe(proc.stdin.fileno(), frame_bytes)
             try:
@@ -3532,7 +3768,7 @@ class FastAmp:
                 "--format",
                 "f32",
                 "--latency",
-                PW_PLAYBACK_LATENCY,
+                _pipewire_latency_spec(),
                 "--volume",
                 "1",
                 "--target",
@@ -3541,8 +3777,15 @@ class FastAmp:
                 "application.name=GuitarAmp",
                 "-",
             ]
-            print(f"PipeWire output: {sink} ({PW_PLAYBACK_LATENCY})", flush=True)
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+            latency_label = _pipewire_latency_spec()
+            print(f"PipeWire output: {sink} ({latency_label})", flush=True)
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                bufsize=0,
+                env=_pipewire_child_env(),
+            )
             threading.Thread(target=_drain_stderr, args=(proc,), daemon=True).start()
             _widen_playback_pipe(proc.stdin.fileno(), frame_bytes)
             try:
@@ -3924,6 +4167,9 @@ class AmpSession:
             "blocksize": self.config.get("blocksize"),
             "input_latency_ms": self._audio_io.get("input_latency_ms"),
             "output_latency_ms": self._audio_io.get("output_latency_ms"),
+            "audio_path": self._audio_io.get("audio_path"),
+            "total_latency_ms": self._audio_io.get("total_latency_ms"),
+            "jitter_target_blocks": self._audio_io.get("jitter_target_blocks"),
             "callback_avg_ms": 0.0,
             "callback_max_ms": 0.0,
             "overruns": 0,
@@ -3938,6 +4184,17 @@ class AmpSession:
                 }
             meters = dict(self.amp.meters)
             tuner = dict(self.amp.tuner)
+            jitter = self.amp.pending.snapshot()
+            rate = int(self.config.get("rate") or self.amp.samplerate or 48000)
+            blocksize = int(self.config.get("blocksize") or self.amp.blocksize or 256)
+            total_ms = compose_total_latency_ms(
+                self.amp.audio_path,
+                rate,
+                blocksize,
+                self._audio_io.get("input_latency_ms") or self.amp.input_latency_ms,
+                self._audio_io.get("output_latency_ms") or self.amp.output_latency_ms,
+                jitter,
+            )
             out = {
                 "running": self.amp.running,
                 "error": self._error,
@@ -3946,9 +4203,18 @@ class AmpSession:
                 "meters": meters,
                 "tuner": tuner,
                 "recording": self.amp.recording_status(),
+                "audio_path": self.amp.audio_path,
+                "total_latency_ms": total_ms,
+                "jitter_target_blocks": jitter.get("target_blocks"),
             }
             out.update(self.amp.callback_diagnostics())
-            out.update(self._audio_io)
+            audio_io = dict(self._audio_io)
+            audio_io["audio_path"] = self.amp.audio_path
+            audio_io["total_latency_ms"] = total_ms
+            audio_io["jitter_target_blocks"] = jitter.get("target_blocks")
+            audio_io["input_latency_ms"] = audio_io.get("input_latency_ms") or self.amp.input_latency_ms
+            audio_io["output_latency_ms"] = audio_io.get("output_latency_ms") or self.amp.output_latency_ms
+            out.update(audio_io)
             return out
 
     def start_take(self, part_id="guitar"):
@@ -4076,13 +4342,7 @@ class AmpSession:
             phaser_mix=config.get("phaser_mix", 0.0),
         )
         rate = int(config.get("rate", 48000))
-        blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
-        if blocksize == 256 and _config_prefers_large_block(config):
-            blocksize = 512
-            print(
-                f"Heavy preset: using blocksize={blocksize} for steadier real-time DSP",
-                flush=True,
-            )
+        blocksize = select_session_blocksize(config, rate)
         input_device, output_device, dev_meta = resolve_audio_devices(config)
         pw_sink = dev_meta["pw_sink"]
         input_info = sd.query_devices(input_device)
@@ -4157,6 +4417,12 @@ class AmpSession:
             and not config.get("music_source")
             and _pulse_duplex_device_index() is not None
         )
+        if config.get("music_source") and pw_sink:
+            print(
+                "Background music active: skipping PipeWire-native capture "
+                "(split capture + pw playback keeps music on channel 2).",
+                flush=True,
+            )
         stored = {
             "device": dev_meta["device"],
             "auto_detected": dev_meta["auto_detected"],
@@ -4184,6 +4450,92 @@ class AmpSession:
             gc_was = gc.isenabled()
             try:
                 gc.disable()
+                if (
+                    not _is_windows()
+                    and pw_sink
+                    and not config.get("music_source")
+                    and _pw_cat_capabilities().get("record")
+                ):
+                    pw_src = resolve_pulse_guitar_source(input_query)
+                    if pw_src:
+                        try:
+                            cap_ch = min(2, int(input_channels))
+                            frame_bytes = blocksize * cap_ch * 4
+                            amp._native_pw_capture = True
+                            amp.audio_path = "pipewire-native"
+                            amp.pending.set_initial_target_blocks(JITTER_BLOCKS_MIN)
+                            in_ms = round(_pw_quantum_latency_ms(rate), 3)
+                            amp.input_latency_ms = in_ms
+                            label = f"PipeWire native: {pw_src} ({cap_ch} ch)"
+                            print(
+                                "Audio path: pipewire-native "
+                                "(pw-cat record → DSP → pw-cat playback)",
+                                flush=True,
+                            )
+                            print(
+                                f"PipeWire capture: {pw_src} ({_pipewire_latency_spec()})",
+                                flush=True,
+                            )
+                            with self._lock:
+                                self.config["input_name"] = label
+                                stored["input_name"] = label
+                                self._audio_io.update(
+                                    {
+                                        "input_latency_ms": in_ms,
+                                        "audio_path": amp.audio_path,
+                                    }
+                                )
+                            input_ready.set()
+                            latency = _pipewire_latency_spec()
+                            while amp.running:
+                                cmd = _build_pw_cat_record_cmd(pw_src, rate, cap_ch, latency)
+                                proc = subprocess.Popen(
+                                    cmd,
+                                    stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE,
+                                    bufsize=0,
+                                    env=_pipewire_child_env(),
+                                )
+                                threading.Thread(
+                                    target=_drain_stderr, args=(proc,), daemon=True
+                                ).start()
+                                try:
+                                    while amp.running and proc.poll() is None:
+                                        raw = proc.stdout.read(frame_bytes)
+                                        if not raw or len(raw) < frame_bytes:
+                                            if not amp.running:
+                                                break
+                                            continue
+                                        flat = np.frombuffer(raw, dtype=np.float32)
+                                        if cap_ch == 1:
+                                            mono = flat.reshape(-1, 1)
+                                            indata = np.column_stack(
+                                                (mono[:, 0] * np.float32(0.02), mono[:, 0])
+                                            ).astype(np.float32)
+                                        else:
+                                            indata = flat.reshape(-1, cap_ch).astype(np.float32)
+                                        amp.feed_input_block(indata, blocksize)
+                                finally:
+                                    if proc.poll() is None:
+                                        proc.terminate()
+                                        try:
+                                            proc.wait(timeout=1)
+                                        except subprocess.TimeoutExpired:
+                                            proc.kill()
+                                if amp.running:
+                                    print("PipeWire capture stopped; retrying.", flush=True)
+                                    time.sleep(0.35)
+                            return
+                        except Exception as error:
+                            amp._native_pw_capture = False
+                            amp.audio_path = "unknown"
+                            print(
+                                f"PipeWire native capture failed ({error}); "
+                                "trying next I/O path.",
+                                flush=True,
+                            )
+                    else:
+                        print("No PipeWire guitar source resolved; trying next I/O path.", flush=True)
                 if use_duplex:
                     try:
                         sink = resolve_pipewire_sink(pw_sink)
@@ -4207,6 +4559,7 @@ class AmpSession:
                             amp.duplex_callback,
                         )
                         amp._duplex_mode = True
+                        amp.audio_path = "pulse-duplex"
                         with stream:
                             if lat_in is not None:
                                 amp.input_latency_ms = round(float(lat_in) * 1000.0, 3)
@@ -4220,10 +4573,16 @@ class AmpSession:
                             with self._lock:
                                 self.config["input_name"] = label
                                 stored["input_name"] = label
-                                self._audio_io["input_latency_ms"] = amp.input_latency_ms
-                                self._audio_io["output_latency_ms"] = amp.output_latency_ms
+                                self._audio_io.update(
+                                    {
+                                        "input_latency_ms": amp.input_latency_ms,
+                                        "output_latency_ms": amp.output_latency_ms,
+                                        "audio_path": amp.audio_path,
+                                    }
+                                )
                             print(
-                                f"Duplex Pulse I/O: in={amp.input_latency_ms} ms out≈{amp.output_latency_ms} ms",
+                                f"Audio path: pulse-duplex "
+                                f"(in={amp.input_latency_ms} ms out≈{amp.output_latency_ms} ms)",
                                 flush=True,
                             )
                             input_ready.set()
@@ -4244,6 +4603,7 @@ class AmpSession:
                         blocksize,
                         amp.input_callback,
                     )
+                    amp.audio_path = "windows-wasapi"
                 else:
                     stream, input_label, lat_s = _open_linux_input_stream(
                         input_device,
@@ -4253,6 +4613,10 @@ class AmpSession:
                         amp.input_callback,
                         input_query=input_query,
                     )
+                    if pw_sink:
+                        amp.audio_path = "split-pw"
+                    else:
+                        amp.audio_path = "alsa-direct"
                 with stream:
                     if lat_s is not None:
                         input_ms = round(float(lat_s) * 1000.0, 3)
@@ -4262,6 +4626,8 @@ class AmpSession:
                     with self._lock:
                         self.config["input_name"] = input_label
                         stored["input_name"] = input_label
+                        self._audio_io["audio_path"] = amp.audio_path
+                    print(f"Audio path: {amp.audio_path}", flush=True)
                     print(
                         f"Input stream latency: {amp.input_latency_ms} ms (blocksize={blocksize}, rate={rate})",
                         flush=True,
@@ -4326,10 +4692,22 @@ class AmpSession:
         print(f"Input:  {input_label}", flush=True)
         print(f"Output: {output_label}", flush=True)
         with self._lock:
+            jitter = self.amp.pending.snapshot() if self.amp else {}
+            total_ms = compose_total_latency_ms(
+                self.amp.audio_path if self.amp else None,
+                rate,
+                blocksize,
+                self._audio_io.get("input_latency_ms"),
+                self._audio_io.get("output_latency_ms"),
+                jitter,
+            )
             self._audio_io.update(
                 {
                     "samplerate": rate,
                     "blocksize": blocksize,
+                    "audio_path": self.amp.audio_path if self.amp else None,
+                    "total_latency_ms": total_ms,
+                    "jitter_target_blocks": jitter.get("target_blocks"),
                 }
             )
 
