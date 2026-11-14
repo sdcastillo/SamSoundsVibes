@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Guitar amp DSP and audio I/O. Used by the CLI and the browser UI server."""
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import io
 import os
 import queue
@@ -43,6 +46,26 @@ def list_devices_json():
     return rows
 
 
+def _is_windows():
+    return sys.platform == "win32"
+
+
+_WINDOWS_HOSTAPI_RANK = {
+    "windows wasapi": 0,
+    "windows wdm-ks": 1,
+    "windows directsound": 2,
+    "mme": 3,
+}
+
+
+def _windows_hostapi_rank(device, api_names):
+    try:
+        api_name = str(api_names[device["hostapi"]]["name"]).strip().lower()
+    except (IndexError, KeyError, TypeError):
+        return 4
+    return _WINDOWS_HOSTAPI_RANK.get(api_name, 4)
+
+
 def _is_alsa_device(device, api_names):
     return api_names[device["hostapi"]]["name"].lower() == "alsa"
 
@@ -70,6 +93,17 @@ def input_stream_channels(input_info):
 
 def choose_device(query, channels, direction):
     api_names = sd.query_hostapis()
+    if _is_windows():
+        candidates = []
+        for index, device in enumerate(sd.query_devices()):
+            count = _channel_count(device, direction)
+            if query.lower() in device["name"].lower() and count >= channels:
+                candidates.append((_windows_hostapi_rank(device, api_names), index))
+        if not candidates:
+            raise RuntimeError(f"No Windows {direction} device matching '{query}'. Use --list-devices.")
+        candidates.sort()
+        return candidates[0][1]
+
     candidates = []
     for index, device in enumerate(sd.query_devices()):
         count = _channel_count(device, direction)
@@ -111,10 +145,25 @@ def _matches_usb_interface(name):
 
 
 def _first_class_compliant_usb(direction, min_channels, api_names):
-    """First ALSA input whose name looks like a common class-compliant USB interface.
+    """First audio input whose name looks like a common class-compliant USB interface.
 
     One index only. Callers open a single input stream with that index.
     """
+    if _is_windows():
+        candidates = []
+        for index, device in enumerate(sd.query_devices()):
+            if _channel_count(device, direction) < min_channels:
+                continue
+            lower = device["name"].lower()
+            if "monitor" in lower:
+                continue
+            if _matches_usb_interface(lower):
+                candidates.append((_windows_hostapi_rank(device, api_names), index))
+        if candidates:
+            candidates.sort()
+            return candidates[0][1]
+        return None
+
     for index, device in enumerate(sd.query_devices()):
         if not _is_alsa_device(device, api_names):
             continue
@@ -131,12 +180,42 @@ def _first_class_compliant_usb(direction, min_channels, api_names):
 
 
 def auto_select_scarlett(direction, min_channels=1, prefer_substrings=None):
-    """Pick a Focusrite Scarlett ALSA device (Solo preferred, then any Scarlett with 2+ channels).
+    """Pick a Focusrite Scarlett device (Solo preferred, then any Scarlett with 2+ channels).
 
     If no Scarlett is present, use the first matching class-compliant USB interface.
     """
     api_names = sd.query_hostapis()
     prefer = [s.lower() for s in (prefer_substrings or []) if s]
+    if _is_windows():
+        candidates = []
+        for index, device in enumerate(sd.query_devices()):
+            name = device["name"]
+            lower = name.lower()
+            if "monitor" in lower:
+                continue
+            if "scarlett" not in lower and "focusrite" not in lower:
+                continue
+            count = _channel_count(device, direction)
+            if count < min_channels:
+                continue
+            prefer_boost = sum(1 for token in prefer if token in lower)
+            is_solo = 0 if "solo" in lower else 1
+            candidates.append((_windows_hostapi_rank(device, api_names), -prefer_boost, is_solo, -count, index))
+        if candidates:
+            candidates.sort()
+            return candidates[0][4]
+        fallback = _first_class_compliant_usb(direction, min_channels, api_names)
+        if fallback is not None:
+            return fallback
+        raise RuntimeError(
+            "No Focusrite Scarlett Windows device found, and no class-compliant USB interface "
+            "matched a known name (Focusrite, Behringer, MOTU, PreSonus, SSL, Audient, "
+            "Universal Audio, Roland, Yamaha, IK Multimedia, Arturia, Native Instruments, "
+            "M-Audio, Line 6, UMC, Scarlett, Clarett, Volt). The tested interface is the "
+            "Scarlett Solo; other names are best-effort. Plug in an interface or use "
+            "--list-devices / Advanced device fields."
+        )
+
     solo = []
     stereo = []
     for index, device in enumerate(sd.query_devices()):
@@ -207,18 +286,77 @@ def _looks_like_logitech_sink(query):
 
 
 def effective_pw_sink(config):
-    """PipeWire playback sink query, or None when the user chose direct ALSA output.
+    """PipeWire playback sink query, or None when using direct audio output.
 
+    On Windows, always returns None (no PipeWire / pw-cat on Windows).
     Default is AUTO_PW_SINK (system default sink, else Scarlett, else any real sink).
     A non-empty pw_sink overrides it. A non-empty output_device with no pw_sink
     uses ALSA and skips PipeWire playback.
     """
+    if _is_windows():
+        return None
     raw = config.get("pw_sink")
     if not _blank(raw):
         return str(raw).strip()
     if not _blank(config.get("output_device")):
         return None
     return DEFAULT_PW_SINK
+
+
+_WINDOWS_VIRTUAL_OUTPUT_MARKERS = (
+    "microsoft sound mapper",
+    "primary sound driver",
+    "dummy",
+    "null",
+)
+
+
+def _looks_like_windows_headset(name):
+    lowered = str(name or "").lower()
+    return (
+        _looks_like_logitech_sink(lowered)
+        or "headphone" in lowered
+        or "headset" in lowered
+        or "earphone" in lowered
+    )
+
+
+def _is_real_windows_output(name):
+    lowered = str(name or "").lower()
+    return not any(marker in lowered for marker in _WINDOWS_VIRTUAL_OUTPUT_MARKERS)
+
+
+def auto_select_windows_output():
+    """Pick the Windows default output device, or best WASAPI/DirectSound/MME output."""
+    devices = sd.query_devices()
+    api_names = sd.query_hostapis()
+    default_out = None
+    try:
+        default_pair = sd.default.device
+        if default_pair is not None and len(default_pair) >= 2:
+            default_out = default_pair[1]
+    except Exception:
+        default_out = None
+    if isinstance(default_out, (int, np.integer)) and 0 <= int(default_out) < len(devices):
+        idx = int(default_out)
+        if _channel_count(devices[idx], "output") >= 1:
+            return idx
+
+    candidates = []
+    for index, device in enumerate(devices):
+        if _channel_count(device, "output") < 1:
+            continue
+        name = device["name"]
+        is_virtual = 0 if _is_real_windows_output(name) else 1
+        headset_rank = 0 if _looks_like_windows_headset(name) else 1
+        api_rank = _windows_hostapi_rank(device, api_names)
+        candidates.append((is_virtual, headset_rank, api_rank, index))
+    if not candidates:
+        raise RuntimeError(
+            "No Windows output device with playback channels found. Use --list-devices."
+        )
+    candidates.sort()
+    return candidates[0][3]
 
 
 def _use_input_auto(config):
@@ -234,8 +372,8 @@ def _use_input_auto(config):
 def resolve_audio_devices(config):
     """Return (input_index, output_index, meta).
 
-    Input is an explicit ALSA filter or Scarlett Solo auto-detect.
-    Output index is None when playback goes to a PipeWire sink (the default).
+    Input is an explicit audio filter or Scarlett Solo auto-detect.
+    Output index is None when playback goes to a PipeWire sink (the Linux default).
     """
     pw_sink = effective_pw_sink(config)
     meta = {
@@ -262,6 +400,11 @@ def resolve_audio_devices(config):
 
     if pw_sink:
         return input_device, None, meta
+
+    if _blank(config.get("output_device")) and _is_windows():
+        output_device = auto_select_windows_output()
+        meta["output_device"] = sd.query_devices(output_device)["name"]
+        return input_device, output_device, meta
 
     output_query = str(config.get("output_device")).strip()
     meta["output_device"] = output_query
@@ -539,6 +682,8 @@ def _widen_playback_pipe(fd, frame_bytes):
     Shrinking the pipe to a single block makes pw-cat underrun on any hiccup,
     and the old pumps then filled that hole with silence.
     """
+    if fcntl is None:
+        return
     size = max(int(frame_bytes) * 8, 16384)
     try:
         fcntl.fcntl(fd, 1031, size)  # F_SETPIPE_SZ
@@ -2091,22 +2236,83 @@ class FastAmp:
         self._sync_handoff_meters()
         return block, mode
 
+    def _open_output_stream_windows(self, device, rate, blocksize, channels):
+        attempts = [
+            (channels, 0.021),
+            (channels, None),
+        ]
+        if channels == 2:
+            attempts.extend([(1, 0.021), (1, None)])
+        elif channels == 1:
+            attempts.extend([(2, 0.021), (2, None)])
+        last_error = None
+        for ch, lat in attempts:
+            try:
+                kwargs = {
+                    "device": device,
+                    "samplerate": rate,
+                    "blocksize": blocksize,
+                    "channels": ch,
+                    "dtype": "float32",
+                }
+                if lat is not None:
+                    kwargs["latency"] = lat
+                stream = sd.OutputStream(**kwargs)
+                if ch != channels or lat is None:
+                    print(
+                        f"Windows OutputStream fallback: device={device} channels={ch} latency={lat}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                return stream, ch
+            except Exception as error:
+                last_error = error
+                print(
+                    f"OutputStream open failed (device={device}, rate={rate}, blocksize={blocksize}, "
+                    f"channels={ch}, latency={lat}): {error}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+        raise RuntimeError(
+            f"Could not open Windows audio output stream (device={device}, rate={rate}, "
+            f"blocksize={blocksize}, channels={channels}): {last_error}"
+        )
+
     def pump_output(self, device, rate, blocksize, channels, music=None):
         self._wait_primed(self.pending, 0.6)
-        with sd.OutputStream(
-            device=device,
-            samplerate=rate,
-            blocksize=blocksize,
-            channels=channels,
-            dtype="float32",
-            latency=0.021,
-        ) as stream:
-            while self.running:
-                block, mode = self._next_playback(blocksize, channels, music, headset=True)
-                if mode == "wait":
-                    time.sleep(max(0.001, blocksize / float(rate) * 0.5))
-                    continue
-                stream.write(block)
+        if not _is_windows():
+            with sd.OutputStream(
+                device=device,
+                samplerate=rate,
+                blocksize=blocksize,
+                channels=channels,
+                dtype="float32",
+                latency=0.021,
+            ) as stream:
+                while self.running:
+                    block, mode = self._next_playback(blocksize, channels, music, headset=True)
+                    if mode == "wait":
+                        time.sleep(max(0.001, blocksize / float(rate) * 0.5))
+                        continue
+                    stream.write(block)
+            return
+        try:
+            stream, active_channels = self._open_output_stream_windows(device, rate, blocksize, channels)
+        except Exception as error:
+            print(f"Playback stopped: {error}", file=sys.stderr, flush=True)
+            self.running = False
+            return
+        try:
+            with stream:
+                while self.running:
+                    block, mode = self._next_playback(blocksize, active_channels, music, headset=True)
+                    if mode == "wait":
+                        time.sleep(max(0.001, blocksize / float(rate) * 0.5))
+                        continue
+                    stream.write(block)
+        except Exception as error:
+            print(f"Windows playback stream error: {error}", file=sys.stderr, flush=True)
+            self.running = False
 
     def publish_obs(self, ears):
         heard = np.ascontiguousarray(ears * np.float32(0.5), dtype=np.float32)
@@ -2750,7 +2956,7 @@ class AmpSession:
 
         music = None
         threads = []
-        if config.get("music_source"):
+        if config.get("music_source") and not _is_windows():
             if output_channels < 2:
                 raise RuntimeError("Background music needs a stereo headset.")
             music = MusicBus(config["music_source"], rate, blocksize, amp)
@@ -2771,7 +2977,8 @@ class AmpSession:
                     daemon=True,
                 )
             )
-        threads.append(threading.Thread(target=amp.pump_obs, args=(rate, blocksize), daemon=True))
+        if not _is_windows():
+            threads.append(threading.Thread(target=amp.pump_obs, args=(rate, blocksize), daemon=True))
         threads.append(threading.Thread(target=run_input, daemon=True))
         with self._lock:
             self.amp = amp
@@ -2779,7 +2986,10 @@ class AmpSession:
             self._threads = threads
         for thread in threads:
             thread.start()
-        print("Fast Direct ALSA Guitar Amp (UI session)", flush=True)
+        if _is_windows():
+            print("Windows WASAPI Guitar Amp (UI session)", flush=True)
+        else:
+            print("Fast Direct ALSA Guitar Amp (UI session)", flush=True)
         print(f"Input:  {input_info['name']} ({input_channels} ch)", flush=True)
         print(f"Output: {output_label}", flush=True)
 

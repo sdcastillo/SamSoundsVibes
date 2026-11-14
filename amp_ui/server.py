@@ -293,6 +293,7 @@ def _riff_control_script():
     if override:
         candidates.append(Path(os.path.expanduser(override)))
     candidates.append(Path.home() / "guitar_controller" / "riff_control.py")
+    candidates.append(Path.home() / "neural_guitar_controller" / "riff_control.py")
     candidates.append(Path("/home/sandcastle/guitar_controller/riff_control.py"))
     candidates.append(REPO_ROOT.parent / "neural_guitar_controller" / "riff_control.py")
     for path in candidates:
@@ -345,17 +346,20 @@ def _spawn_controller(type_at_cursor=False):
             log = open(home / "riff_control.out", "a", encoding="utf-8")
             env = os.environ.copy()
             env["GUITAR_CONTROLLER_HOME"] = str(home)
-            argv = ["python3", str(script)]
+            argv = [sys.executable or "python3", str(script)]
             if type_at_cursor:
                 argv.append("--type")
-            _controller_proc = subprocess.Popen(
-                argv,
-                cwd=str(script.parent),
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                env=env,
-                start_new_session=True,
-            )
+            popen_kwargs = {
+                "cwd": str(script.parent),
+                "stdout": log,
+                "stderr": subprocess.STDOUT,
+                "env": env,
+            }
+            if os.name == "nt":
+                popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+            else:
+                popen_kwargs["start_new_session"] = True
+            _controller_proc = subprocess.Popen(argv, **popen_kwargs)
             _controller_mode = "type" if type_at_cursor else "log"
             log.close()
     except OSError:
@@ -363,7 +367,7 @@ def _spawn_controller(type_at_cursor=False):
 
 
 def _stop_controller():
-    """SIGTERM the child this server spawned, then SIGKILL if it is still alive."""
+    """Terminate the child this server spawned, then force-kill if it is still alive."""
     global _controller_mode, _controller_proc
     with _controller_lock:
         proc = _controller_proc
@@ -371,21 +375,38 @@ def _stop_controller():
             _controller_proc = None
             _controller_mode = None
             return
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError, OSError):
-            pass
-        try:
-            proc.wait(timeout=2)
-        except subprocess.TimeoutExpired:
+        if os.name == "nt":
             try:
-                os.killpg(proc.pid, signal.SIGKILL)
+                proc.terminate()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError, OSError):
                 pass
             try:
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                pass
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError, OSError):
+                    pass
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
         _controller_proc = None
         _controller_mode = None
 

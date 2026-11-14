@@ -12,7 +12,23 @@ The gesture vocabulary is natural communication, not bot commands — the physic
 
 ## Share and install
 
-The public landing page is `/music` (https://www.predictiveInsightsAI.com/music when that host points at this app). The Guitar Controller page (natural gesture vocabulary, full map, and screenshots) is `/music/guitar-controller`. The download page is `/download`. Linux works today. Windows and macOS are not supported yet.
+The public landing page is `/music` (https://www.predictiveInsightsAI.com/music when that host points at this app). The Guitar Controller page (natural gesture vocabulary, full map, and screenshots) is `/music/guitar-controller`. The download page is `/download`. Linux works today. A Windows MVP works via WASAPI; macOS is not supported yet.
+
+### Windows MVP
+
+Install Python 3 dependencies into `.venv` from the repo root in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
+```
+
+Then start the amp server:
+
+```bat
+scripts\start-amp-ui.bat
+```
+
+Open `http://127.0.0.1:8790/` (or `/crowd` for Crowd Fx) and press **Start**. The Windows MVP uses direct `sounddevice` WASAPI input/output (falling back to WDM-KS, DirectSound, or MME if needed). PipeWire virtual sinks, OBS `processed_guitar` capture, and `parec` background-music mixing are Linux-only and are skipped on Windows. For guitar gesture cues, optionally clone `https://github.com/sdcastillo/neural_guitar_controller` to `..\neural_guitar_controller`.
 
 The tested guitar input is the Scarlett Solo. If it is absent, the amp picks the first class-compliant USB input whose name matches a common interface. Those other names are best-effort.
 
