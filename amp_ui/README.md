@@ -1,5 +1,9 @@
 # How this amp turns a guitar into sound
 
+## Crowd Fx
+
+Crowd Fx is at http://127.0.0.1:8790/crowd while the amp UI is running. On an iPhone, start the UI with AMP_UI_HOST=0.0.0.0 so the phone can open http://<this-machine>:8790/crowd . Tap Start amp, allow the mic. DJ switch scratches like a record, the slider goes up 1–4 octaves, Lightsaber holds the current note until the next note.
+
 The Scarlett Solo samples the string. `guitar_amp_engine.py` changes those samples. The Logi headset turns the result back into moving air. This note is the path between those two waves, and where convolution and Fourier math actually sit in the code.
 
 A sound in the room is air pressure changing over time. The interface measures that pressure 48,000 times a second and stores each measurement as a number. Those numbers are the signal. Every stage below is a rule for making a new list of numbers from the old one. At the end, the headset’s converter turns the numbers into voltage, the driver moves, and the air pressure in your ear is a new wave.

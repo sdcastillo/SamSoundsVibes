@@ -413,6 +413,11 @@ def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/crowd")
+def crowd_fx():
+    return FileResponse(STATIC / "crowd" / "index.html", headers={"Cache-Control": "no-cache"})
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#140c08" />
+    <title>Crowd Fx · SamSoundsVibes</title>
+    <link rel="stylesheet" href="/static/crowd/style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <div>
+          <p class="brand">SamSoundsVibes</p>
+          <h1>Crowd Fx</h1>
+        </div>
+        <button type="button" id="power" class="power">Start amp</button>
+      </header>
+
+      <p id="status" class="status" role="status">
+        Tap Start amp, then play. The phone mic is the guitar input. The strings at the bottom work with a thumb if you are not plugged in.
+      </p>
+      <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+
+      <section class="crowd" aria-label="Crowd Fx">
+        <div class="fx-card scratch-card">
+          <div class="fx-label">
+            <h2>DJ switch</h2>
+            <p>Spin it. The record scratches.</p>
+          </div>
+          <button
+            type="button"
+            id="dj"
+            class="dj"
+            aria-pressed="false"
+            aria-label="DJ scratch switch. Tap to turn on. Drag to scratch."
+          >
+            <span class="vinyl" aria-hidden="true">
+              <span class="groove"></span>
+              <span class="label"></span>
+            </span>
+            <span class="cap">DJ</span>
+          </button>
+          <p id="dj-readout" class="readout">Off · tap the knob</p>
+        </div>
+
+        <div class="fx-card oct-card">
+          <div class="fx-label">
+            <h2>Octavier</h2>
+            <p>Slide up. Each stop is another octave.</p>
+          </div>
+          <div class="oct-row">
+            <div class="oct-ticks" aria-hidden="true">
+              <span>4</span><span>3</span><span>2</span><span>1</span><span>0</span>
+            </div>
+            <input
+              id="octave"
+              type="range"
+              min="0"
+              max="4"
+              step="1"
+              value="0"
+              aria-label="Octave up, 0 off through 4 octaves"
+              aria-orientation="vertical"
+            />
+            <div class="oct-step">
+              <button type="button" id="oct-up" aria-label="One octave higher">Up</button>
+              <button type="button" id="oct-down" aria-label="One octave lower">Down</button>
+            </div>
+          </div>
+          <p id="oct-readout" class="readout">Off · guitar pitch</p>
+        </div>
+
+        <button
+          type="button"
+          id="saber"
+          class="saber"
+          aria-pressed="false"
+          aria-label="Lightsaber sustain. Notes hold until the next note."
+        >
+          <span class="blade" aria-hidden="true"></span>
+          <span class="saber-copy">
+            <span class="saber-kicker">Infinite sustain</span>
+            <span class="saber-title">Lightsaber</span>
+            <span id="saber-readout" class="saber-detail">Off · tap to hold the note forever</span>
+          </span>
+        </button>
+      </section>
+
+      <section class="amp" aria-label="Amp tone">
+        <h2>Amp</h2>
+        <label>
+          Drive
+          <input id="drive" type="range" min="0" max="1" step="0.01" value="0.35" />
+        </label>
+        <label>
+          Tone
+          <input id="tone" type="range" min="0" max="1" step="0.01" value="0.62" />
+        </label>
+        <label>
+          Volume
+          <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" />
+        </label>
+      </section>
+
+      <section class="neck" aria-label="Touch guitar">
+        <div class="neck-head">
+          <h2>Touch strings</h2>
+          <p id="note-name">Pluck a string</p>
+        </div>
+        <div id="fretboard" class="fretboard"></div>
+      </section>
+    </div>
+    <script type="module" src="/static/crowd/main.js"></script>
+  </body>
+</html>
