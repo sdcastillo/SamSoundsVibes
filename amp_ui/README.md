@@ -8,6 +8,16 @@ Run `bash scripts/start-amp-ui.sh`, then press Start. Start plays the headphones
 
 The same page shows the controller's cues from ~/guitar_controller/commands.log and does not listen to the guitar itself.
 
+## Share and install
+
+The public landing page is `/music` (https://www.predictiveInsightsAI.com/music when that host points at this app). The download page is `/download`. Linux works today. Windows and macOS are not supported yet.
+
+The tested guitar input is the Scarlett Solo. If it is absent, the amp picks the first class-compliant USB input whose name matches a common interface. Those other names are best-effort.
+
+A gesture can leave the machine two ways. `POST /api/share` with `{"webhook":"https://..."}` stores a URL for this process (an empty string clears it). When something polls `/api/gestures` and the newest cue changed, the server POSTs `{"text","time","source":"guitar"}` to that webhook so an LLM or another app can receive it. `python3 riff_control.py --type` still pastes the cue at the focused cursor, and the amp page Copy button fills the clipboard.
+
+Headphones are the system default PipeWire sink when `output_device` and `pw_sink` are left empty. Set `pw_sink` to send the amp to another PipeWire sink. Set `output_device` and leave `pw_sink` empty for direct ALSA playback on that device.
+
 The Scarlett Solo samples the string. `guitar_amp_engine.py` changes those samples. The Logi headset turns the result back into moving air. This note is the path between those two waves, and where convolution and Fourier math actually sit in the code.
 
 A sound in the room is air pressure changing over time. The interface measures that pressure 48,000 times a second and stores each measurement as a number. Those numbers are the signal. Every stage below is a rule for making a new list of numbers from the old one. At the end, the headset’s converter turns the numbers into voltage, the driver moves, and the air pressure in your ear is a new wave.

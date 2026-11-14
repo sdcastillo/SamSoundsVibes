@@ -80,8 +80,61 @@ def choose_device(query, channels, direction):
     return candidates[0]
 
 
+# The tested interface is the Scarlett Solo; other names are best-effort.
+_USB_INTERFACE_TOKENS = (
+    "focusrite",
+    "behringer",
+    "motu",
+    "presonus",
+    "pre sonus",
+    "solid state logic",
+    "audient",
+    "universal audio",
+    "roland",
+    "yamaha",
+    "ik multimedia",
+    "arturia",
+    "native instruments",
+    "m-audio",
+    "line 6",
+    "line6",
+    "umc",
+    "scarlett",
+    "clarett",
+    "volt",
+)
+
+
+def _matches_usb_interface(name):
+    lower = name.lower()
+    return any(token in lower for token in _USB_INTERFACE_TOKENS)
+
+
+def _first_class_compliant_usb(direction, min_channels, api_names):
+    """First ALSA input whose name looks like a common class-compliant USB interface.
+
+    One index only. Callers open a single input stream with that index.
+    """
+    for index, device in enumerate(sd.query_devices()):
+        if not _is_alsa_device(device, api_names):
+            continue
+        if _channel_count(device, direction) < min_channels:
+            continue
+        lower = device["name"].lower()
+        if "monitor" in lower:
+            continue
+        if "usb" not in lower and "(hw:" not in lower:
+            continue
+        if _matches_usb_interface(lower):
+            return index
+    return None
+
+
 def auto_select_scarlett(direction, min_channels=1, prefer_substrings=None):
-    """Pick a Focusrite Scarlett ALSA device (Solo preferred, then any Scarlett with 2+ channels)."""
+    """Pick a Focusrite Scarlett ALSA device (Solo preferred, then any Scarlett with 2+ channels).
+
+    If no Scarlett is present, use the first matching class-compliant USB interface.
+    """
     api_names = sd.query_hostapis()
     prefer = [s.lower() for s in (prefer_substrings or []) if s]
     solo = []
@@ -102,13 +155,20 @@ def auto_select_scarlett(direction, min_channels=1, prefer_substrings=None):
         elif count >= 2:
             stereo.append((prefer_boost, count, index))
     pool = solo if solo else stereo
-    if not pool:
-        raise RuntimeError(
-            "No Focusrite Scarlett ALSA device found. Plug in your interface (e.g. Scarlett Solo 3rd Gen) "
-            "or use --list-devices / Advanced device fields."
-        )
-    pool.sort(key=lambda row: (-row[0], -row[1], row[2]))
-    return pool[0][2]
+    if pool:
+        pool.sort(key=lambda row: (-row[0], -row[1], row[2]))
+        return pool[0][2]
+    fallback = _first_class_compliant_usb(direction, min_channels, api_names)
+    if fallback is not None:
+        return fallback
+    raise RuntimeError(
+        "No Focusrite Scarlett ALSA device found, and no class-compliant USB interface "
+        "matched a known name (Focusrite, Behringer, MOTU, PreSonus, SSL, Audient, "
+        "Universal Audio, Roland, Yamaha, IK Multimedia, Arturia, Native Instruments, "
+        "M-Audio, Line 6, UMC, Scarlett, Clarett, Volt). The tested interface is the "
+        "Scarlett Solo; other names are best-effort. Plug in an interface or use "
+        "--list-devices / Advanced device fields."
+    )
 
 
 # Playback default. Scarlett Solo stays the preferred input. PipeWire output

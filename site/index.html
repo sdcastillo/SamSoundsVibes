@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guitar amp — Predictive Insights</title>
+  <link rel="stylesheet" href="/site/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <p class="kicker">Predictive Insights · music</p>
+      <h1>A guitar amp that can talk to an app</h1>
+      <p class="lede">Plug a guitar into a USB interface. Hear the amp in headphones or on another output. The notes you play can become a line of text an AI can read.</p>
+    </header>
+
+    <section id="what">
+      <h2>What it is</h2>
+      <p>The guitar goes into the instrument input on a USB audio interface. This program reads that input, runs it through a small amp — gain, tone, space, and wah — and plays the result on the computer’s sound output. Headphones are the usual place to listen. You can point the same sound at another playback device the amp already knows how to use.</p>
+      <p>Alongside the sound, a guitar controller watches what you play. A held string or a short shape becomes a cue: a few words. That cue is text. An LLM, a notes app, or anything that can read a webhook or a paste can take it from there. The amp keeps making sound either way.</p>
+    </section>
+
+    <section id="screens">
+      <h2>The app</h2>
+      <p>These panels are the interface, drawn here so you can see the layout before you install. They are the amp page, not a photograph.</p>
+      <div class="panels">
+        <figure class="shot">
+          <figcaption>The app · play bar</figcaption>
+          <div class="app-chrome">
+            <span class="app-label">Amp</span>
+            <div class="playbar">
+              <button class="start" type="button" tabindex="-1">Start</button>
+              <div class="play-meta">Ready. Guitar in, sound out when you start.</div>
+            </div>
+          </div>
+        </figure>
+        <figure class="shot">
+          <figcaption>The app · gain, tone, space, wah</figcaption>
+          <div class="app-chrome">
+            <span class="app-label">Amp</span>
+            <div class="cards">
+              <div class="card gain"><b>Gain</b><span>Drive</span><div class="knob"><i></i></div></div>
+              <div class="card tone"><b>Tone</b><span>Bass · mid · treble</span><div class="knob"><i style="width:48%"></i></div></div>
+              <div class="card space"><b>Space</b><span>Delay</span><div class="knob"><i style="width:36%"></i></div></div>
+              <div class="card wah"><b>Wah</b><span>Sweep</span><div class="knob"><i style="width:70%"></i></div></div>
+            </div>
+          </div>
+        </figure>
+        <figure class="shot wide">
+          <figcaption>The app · guitar to text</figcaption>
+          <div class="app-chrome">
+            <span class="app-label">Guitar to text</span>
+            <div class="cue-row"><span>Hold the low E</span><em>status update</em></div>
+            <div class="cue-row"><span>E, then A, then D</span><em>next chapter</em></div>
+            <div class="cue-row"><span>Copy</span><em>cue on the clipboard</em></div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="demo">
+      <h2>Sam demonstrating the amp</h2>
+      <div class="player" id="demo-slot">
+        <p>Demo videos will be added here.</p>
+      </div>
+    </section>
+
+    <section id="path">
+      <h2>Path</h2>
+      <ol class="steps">
+        <li><strong>Plug in.</strong> Guitar into the interface instrument input. Direct monitor off, so you hear the amp and not a dry copy from the interface.</li>
+        <li><strong>Install.</strong> On Linux, run the install script from this repo. It sets up the Python packages the amp UI needs.</li>
+        <li><strong>Play.</strong> Start the amp, press Start, and listen in headphones or on the output you chose.</li>
+        <li><strong>Share a gesture.</strong> Play a shape the controller knows. The cue becomes text you can hand to an AI or paste where you are typing.</li>
+      </ol>
+      <div class="actions">
+        <a class="button" href="/site/download.html">Download</a>
+        <p class="today">Linux works today. Windows and macOS are not supported yet.</p>
+      </div>
+    </section>
+
+    <section id="share">
+      <h2>Three ways a gesture leaves the guitar</h2>
+      <ol class="uses">
+        <li><strong>Webhook.</strong> While the amp UI is running, <code>POST /api/share</code> with <code>{"webhook":"https://..."}</code>. An empty string clears it. Each time <code>/api/gestures</code> is polled and the newest cue has changed, this server POSTs <code>{"text","time","source":"guitar"}</code> to that URL. An LLM or another app can receive the gesture there. <code>GET /api/share</code> reports the stored webhook, the last successful send, and the last error.</li>
+        <li><strong>Cursor and clipboard.</strong> <code>python3 riff_control.py --type</code> pastes the cue at the focused cursor. The Copy button on the amp page fills the clipboard.</li>
+        <li><strong>Sound.</strong> Audio plays to the system default, which is the headphones when that is the default device, or to another output the amp already accepts. Leave <code>pw_sink</code> empty to follow the system default PipeWire sink. Set <code>pw_sink</code> to a PipeWire sink name when you want a different one. Set <code>output_device</code> and leave <code>pw_sink</code> empty for direct ALSA playback on that device.</li>
+      </ol>
+    </section>
+
+    <footer>
+      <p><a href="/site/download.html">Install and platforms</a> · the amp UI stays at <a href="/">/</a></p>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      var slot = document.getElementById("demo-slot");
+      var sources = ["/site/media/demo.mp4", "media/demo.mp4"];
+      function trySource(index) {
+        if (index >= sources.length) return;
+        var video = document.createElement("video");
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.setAttribute("aria-label", "Sam demonstrating the amp");
+        video.addEventListener("loadedmetadata", function () {
+          slot.replaceChildren(video);
+        });
+        video.addEventListener("error", function () {
+          trySource(index + 1);
+        });
+        video.src = sources[index];
+      }
+      trySource(0);
+    })();
+  </script>
+</body>
+</html>

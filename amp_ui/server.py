@@ -11,12 +11,14 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parent
 STATIC = ROOT / "static"
+SITE = REPO_ROOT / "site"
 RECORDINGS = ROOT / "recordings"
 RECORDINGS.mkdir(parents=True, exist_ok=True)
 VALID_TAKE_PARTS = ("rhythm", "lead", "solo", "bass", "vocals")
@@ -146,6 +148,62 @@ def _guitar_controller_home() -> Path:
     return Path.home() / "guitar_controller"
 
 
+_share_lock = threading.Lock()
+_share_state = {
+    "webhook": "",
+    "last_sent": None,
+    "last_error": None,
+    "seen_key": None,
+}
+
+
+def _share_public():
+    with _share_lock:
+        return {
+            "webhook": _share_state["webhook"],
+            "last_sent": _share_state["last_sent"],
+            "last_error": _share_state["last_error"],
+        }
+
+
+def _forward_newest_cue(payload):
+    """POST the newest cue when it changed since the last poll. Never raises."""
+    cues = payload.get("cues") or []
+    if not cues:
+        return payload
+    newest = cues[-1]
+    text = newest.get("text") or ""
+    stamp = newest.get("time") or ""
+    key = (stamp, text)
+    with _share_lock:
+        webhook = _share_state["webhook"]
+        changed = key != _share_state["seen_key"]
+        if changed:
+            _share_state["seen_key"] = key
+    if not changed or not webhook:
+        return payload
+    body = json.dumps({"text": text, "time": stamp, "source": "guitar"}).encode("utf-8")
+    request = urllib.request.Request(
+        webhook,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=2) as response:
+            response.read(512)
+    except Exception as error:
+        message = str(error) or error.__class__.__name__
+        with _share_lock:
+            _share_state["last_error"] = message
+        payload["webhook_error"] = message
+        return payload
+    with _share_lock:
+        _share_state["last_sent"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        _share_state["last_error"] = None
+    return payload
+
+
 def _gesture_payload():
     """Read the controller's cue log. Never creates the directory and never raises."""
     home = _guitar_controller_home()
@@ -177,7 +235,30 @@ def _gesture_payload():
 
 @app.get("/api/gestures")
 def api_gestures():
-    return _gesture_payload()
+    try:
+        payload = _gesture_payload()
+    except Exception:
+        payload = {"listening": False, "home": "", "cues": [], "map": GESTURE_MAP}
+    return _forward_newest_cue(payload)
+
+
+@app.get("/api/share")
+def api_share_get():
+    return _share_public()
+
+
+@app.post("/api/share")
+async def api_share_set(payload: dict):
+    if not isinstance(payload, dict) or "webhook" not in payload:
+        return JSONResponse(status_code=400, content={"error": "webhook is required"})
+    webhook = str(payload.get("webhook") if payload.get("webhook") is not None else "").strip()
+    if webhook and not (webhook.startswith("https://") or webhook.startswith("http://")):
+        return JSONResponse(status_code=400, content={"error": "webhook must be an http(s) URL"})
+    with _share_lock:
+        _share_state["webhook"] = webhook
+        if not webhook:
+            _share_state["last_error"] = None
+    return _share_public()
 
 
 def _riff_control_script():
@@ -602,7 +683,18 @@ def crowd_fx():
     return FileResponse(STATIC / "crowd" / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/music")
+def music_landing():
+    return FileResponse(SITE / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/download")
+def download_page():
+    return FileResponse(SITE / "download.html", headers={"Cache-Control": "no-cache"})
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+app.mount("/site", StaticFiles(directory=SITE), name="site")
 
 
 def main():
