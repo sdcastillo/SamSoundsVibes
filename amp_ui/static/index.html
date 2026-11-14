@@ -157,6 +157,14 @@
           <div class="control-head"><span>Wet mix</span><output id="out-mix">0.30</output></div>
           <input type="range" id="mix" min="0" max="1" step="0.01" value="0.30">
         </div>
+        <div class="control" data-param="chorus_mix">
+          <div class="control-head"><span>Chorus</span><output id="out-chorus_mix">0.00</output></div>
+          <input type="range" id="chorus_mix" min="0" max="1" step="0.01" value="0">
+        </div>
+        <div class="control" data-param="phaser_mix">
+          <div class="control-head"><span>Phaser</span><output id="out-phaser_mix">0.00</output></div>
+          <input type="range" id="phaser_mix" min="0" max="1" step="0.01" value="0">
+        </div>
       </section>
 
       <section class="tone-card card-wah" aria-label="Wah">
@@ -284,9 +292,10 @@
     <section class="panel presets" aria-label="Presets">
       <h2>Presets</h2>
       <div class="preset-quick-bar" aria-label="Quick signature presets">
+        <button type="button" class="secondary preset-quick" data-preset-name="Midnight Jazz Lead">Midnight Jazz Lead</button>
         <button type="button" class="secondary preset-quick" data-preset-name="80s Arena Rock Solo">80s Arena Rock Solo</button>
         <button type="button" class="secondary preset-quick" data-preset-name="Spotlight Solo">Spotlight Solo</button>
-        <button type="button" class="secondary preset-quick" data-preset-name="Rhythm">Rhythm</button>
+        <button type="button" class="secondary preset-quick" data-preset-name="Marshall Crunch Rhythm">Marshall Crunch Rhythm</button>
       </div>
       <label class="arrow-preset-toggle" for="arrow-presets-toggle">
         <input type="checkbox" id="arrow-presets-toggle" checked>
@@ -773,7 +782,7 @@
   </main>
   <script src="static/practice-theory.js?v=theme4"></script>
   <script src="static/staff-core.js?v=theme4"></script>
-  <script src="static/app.js?v=chess4"></script>
+  <script src="static/app.js?v=chess5"></script>
   <script src="static/staff-lab.js?v=theme4"></script>
   <script src="static/practice.js?v=theme4"></script>
   <script src="static/song-midi.js?v=theme4"></script>

@@ -31,6 +31,8 @@ PLAY_KEYS = (
     "delay_ms",
     "feedback",
     "mix",
+    "chorus_mix",
+    "phaser_mix",
     "wah_freq",
     "wah_q",
     "wah_mix",
@@ -69,6 +71,8 @@ FX_DEFAULTS = {
     "harmonize_scale": "off",
     "harmonize_root": 4,
     "harmonize_mix": 0.0,
+    "chorus_mix": 0.0,
+    "phaser_mix": 0.0,
 }
 
 _IR_AUDIO = {}
@@ -286,6 +290,8 @@ OVERRIDE_RANGES = {
     "delay_ms": (50.0, 800.0),
     "feedback": (0.0, 0.9),
     "mix": (0.0, 1.0),
+    "chorus_mix": (0.0, 1.0),
+    "phaser_mix": (0.0, 1.0),
     "wah_freq": (120.0, 12000.0),
     "wah_q": (0.4, 16.0),
     "wah_mix": (0.0, 1.0),

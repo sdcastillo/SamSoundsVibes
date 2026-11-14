@@ -1,22 +1,56 @@
 #!/usr/bin/env python3
-"""Noise gate, scale harmonizer, and signature preset catalog.
+"""Noise gate, scale harmonizer, chorus/phaser, and signature preset catalog.
 
 Run from the repo root: python3 amp_ui/test_gate_harmonizer.py
 """
 
+import json
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from amp_presets import engine_params, get_preset, list_presets  # noqa: E402
+from amp_presets import FX_DEFAULTS, IR_DIR, PLAY_KEYS, engine_params, get_preset, list_presets  # noqa: E402
 from guitar_amp_engine import FastAmp, validate_params  # noqa: E402
 
 RATE = 48000
 BLOCK = 256
 A2 = 110.0
+
+SIGNATURE_ORDER = [
+    "Midnight Jazz Lead",
+    "Velvet Jazz Rhythm",
+    "Slow Hand Blues Lead",
+    "Juke Joint Blues Rhythm",
+    "Arena Rock Lead",
+    "Marshall Crunch Rhythm",
+    "Razor Metal Lead",
+    "Iron Riff Metal Rhythm",
+    "Liquid Phaser Chorus",
+    "Cathedral Swell",
+    "Starlight Clean Echo",
+    "80s Arena Rock Solo",
+    "Spotlight Solo",
+    "Funk Auto-Wah Pocket",
+    "Silver Twin Harmony",
+    "Neo-Classical Minor",
+    "Subway Bass (-1 Oct)",
+    "Cathedral Choir (+2 Oct)",
+    "Cosmic Bell (+4 Oct)",
+    "Turntable Glitch",
+]
+
+QUICK_PRESETS = [
+    "Midnight Jazz Lead",
+    "80s Arena Rock Solo",
+    "Spotlight Solo",
+    "Marshall Crunch Rhythm",
+]
+
+FLAT_EQ = (0.5, 0.55, 0.5)
 
 
 def _amp(**kwargs):
@@ -78,6 +112,22 @@ def test_harmonizer_scales_raise_octave():
         assert dom > A2 * 1.55, (scale, dom)
 
 
+def test_chorus_changes_signal():
+    source = _burst(A2, 1.0, amp=0.3)
+    dry = _run_blocks(_amp(chorus_mix=0.0), source)
+    wet = _run_blocks(_amp(chorus_mix=0.65), source)
+    diff = float(np.mean(np.abs(wet - dry)))
+    assert diff > 0.002
+
+
+def test_phaser_changes_signal():
+    source = _burst(A2, 1.0, amp=0.3)
+    dry = _run_blocks(_amp(phaser_mix=0.0), source)
+    wet = _run_blocks(_amp(phaser_mix=0.55), source)
+    diff = float(np.mean(np.abs(wet - dry)))
+    assert diff > 0.002
+
+
 def test_list_presets_signature_first():
     data = list_presets()
     rows = data["presets"]
@@ -87,11 +137,68 @@ def test_list_presets_signature_first():
     assert rows[20].get("category") is None
 
 
+def test_signature_preset_order_and_slots():
+    path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    presets = data["presets"]
+    assert len(presets) == 20
+    for index, row in enumerate(presets):
+        assert row["slot"] == 200 + index
+        assert row["name"] == SIGNATURE_ORDER[index]
+
+
+def _play_complete(play: dict) -> dict:
+    out = dict(play)
+    required = set(PLAY_KEYS)
+    for key, default in FX_DEFAULTS.items():
+        if key not in out:
+            out[key] = default
+    return out
+
+
+def test_signature_presets_sculpted_and_valid():
+    path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
+    irs = {p.name for p in IR_DIR.glob("*.wav")}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for row in data["presets"]:
+        play = _play_complete(row["play"])
+        for key in PLAY_KEYS:
+            if key == "preset":
+                continue
+            assert key in play, (row["name"], key)
+        assert play["ir"] in irs, row["name"]
+        eq = (play["bass"], play["treble"], play["presence"])
+        assert eq != FLAT_EQ, row["name"]
+        params = engine_params(row)
+        validate_params(
+            params["feedback"],
+            params["mix"],
+            params["volume"],
+            noise_gate=params.get("noise_gate"),
+            chorus_mix=params.get("chorus_mix"),
+            phaser_mix=params.get("phaser_mix"),
+        )
+
+
+def test_midnight_jazz_lead_no_wah():
+    preset = get_preset(name="Midnight Jazz Lead")
+    play = preset["play"]
+    assert float(play["wah_mix"]) == 0.0
+    assert float(play.get("autowah", 0)) == 0.0
+
+
 def test_signature_quick_presets_load():
-    for name in ("80s Arena Rock Solo", "Spotlight Solo", "Rhythm"):
+    for name in QUICK_PRESETS:
         preset = get_preset(name=name)
         params = engine_params(preset)
-        validate_params(params["feedback"], params["mix"], params["volume"], noise_gate=params.get("noise_gate"))
+        validate_params(
+            params["feedback"],
+            params["mix"],
+            params["volume"],
+            noise_gate=params.get("noise_gate"),
+            chorus_mix=params.get("chorus_mix"),
+            phaser_mix=params.get("phaser_mix"),
+        )
         assert params["preset"] == name
 
 
@@ -100,7 +207,12 @@ def main():
         test_noise_gate_clamps_hiss,
         test_noise_gate_passes_note,
         test_harmonizer_scales_raise_octave,
+        test_chorus_changes_signal,
+        test_phaser_changes_signal,
         test_list_presets_signature_first,
+        test_signature_preset_order_and_slots,
+        test_signature_presets_sculpted_and_valid,
+        test_midnight_jazz_lead_no_wah,
         test_signature_quick_presets_load,
     ]
     for test in tests:

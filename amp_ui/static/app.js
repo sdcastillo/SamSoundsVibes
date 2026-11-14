@@ -1,6 +1,6 @@
 (function () {
   const PARAMS = [
-    "drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix",
+    "drive", "delay_ms", "feedback", "mix", "chorus_mix", "phaser_mix", "volume", "wah_freq", "wah_q", "wah_mix",
     "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens",
     "aw_range", "aw_q", "aw_mix", "crowd_octave", "crowd_sustain", "volume_swell",
     "noise_gate", "harmonize_mix",

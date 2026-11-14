@@ -1157,6 +1157,8 @@ class FastAmp:
         harmonize_scale="off",
         harmonize_root=4,
         harmonize_mix=0.0,
+        chorus_mix=0.0,
+        phaser_mix=0.0,
     ):
         self.rate = rate
         self.drive = drive
@@ -1191,6 +1193,15 @@ class FastAmp:
             self.harmonize_scale = "off"
         self.harmonize_root = int(np.clip(int(harmonize_root if harmonize_root is not None else 4), 0, 11))
         self.harmonize_mix = float(np.clip(float(harmonize_mix or 0.0), 0.0, 1.0))
+        self.chorus_mix = float(np.clip(float(chorus_mix or 0.0), 0.0, 1.0))
+        self.phaser_mix = float(np.clip(float(phaser_mix or 0.0), 0.0, 1.0))
+        self._chorus_buf = np.zeros(2048, dtype=np.float32)
+        self._chorus_write = 0
+        self._chorus_phase = 0.0
+        self._phaser_phase = 0.0
+        self._phaser_x1 = [np.float32(0.0), np.float32(0.0)]
+        self._phaser_y1 = [np.float32(0.0), np.float32(0.0)]
+        self._phaser_fb_y = np.float32(0.0)
         self._swell_progress = 1.0
         self._swell_env = np.float32(0.0)
         self._swell_prev_env = np.float32(0.0)
@@ -1430,6 +1441,10 @@ class FastAmp:
             self.harmonize_root = int(np.clip(int(kwargs["harmonize_root"]), 0, 11))
         if "harmonize_mix" in kwargs and kwargs["harmonize_mix"] is not None:
             self.harmonize_mix = float(np.clip(float(kwargs["harmonize_mix"]), 0.0, 1.0))
+        if "chorus_mix" in kwargs and kwargs["chorus_mix"] is not None:
+            self.chorus_mix = float(np.clip(float(kwargs["chorus_mix"]), 0.0, 1.0))
+        if "phaser_mix" in kwargs and kwargs["phaser_mix"] is not None:
+            self.phaser_mix = float(np.clip(float(kwargs["phaser_mix"]), 0.0, 1.0))
 
     def params_snapshot(self):
         return {
@@ -1464,6 +1479,8 @@ class FastAmp:
             "harmonize_scale": str(self.harmonize_scale),
             "harmonize_root": int(self.harmonize_root),
             "harmonize_mix": float(self.harmonize_mix),
+            "chorus_mix": float(self.chorus_mix),
+            "phaser_mix": float(self.phaser_mix),
         }
 
     def _gate_threshold(self):
@@ -2562,6 +2579,88 @@ class FastAmp:
         self._swell_smooth_left = smooth_left
         return out
 
+    def _apply_chorus(self, source):
+        if self.chorus_mix <= 1e-4:
+            return source
+        mix = float(self.chorus_mix)
+        dry_gain = np.float32(1.0 - 0.35 * mix)
+        wet_gain = np.float32(0.75 * mix)
+        buf = self._chorus_buf
+        size = int(buf.shape[0])
+        wp = int(self._chorus_write)
+        phase = float(self._chorus_phase)
+        lfo_hz = 0.45
+        two_pi = 2.0 * np.pi
+        inv_rate = 1.0 / float(self.rate)
+        min_delay = 0.010 * float(self.rate)
+        max_delay = 0.021 * float(self.rate)
+        span = max_delay - min_delay
+        out = np.empty_like(source)
+        for i in range(source.shape[0]):
+            phase += two_pi * lfo_hz * inv_rate
+            if phase >= two_pi:
+                phase -= two_pi
+            mod = 0.5 * (1.0 + np.sin(phase))
+            delay = min_delay + mod * span
+            read_pos = float(wp) - delay
+            while read_pos < 0.0:
+                read_pos += float(size)
+            idx = int(read_pos)
+            frac = read_pos - float(idx)
+            i0 = idx % size
+            i1 = (idx + 1) % size
+            wet = (np.float32(1.0) - np.float32(frac)) * buf[i0] + np.float32(frac) * buf[i1]
+            x = np.float32(source[i])
+            buf[wp] = x
+            wp = (wp + 1) % size
+            out[i] = dry_gain * x + wet_gain * wet
+        self._chorus_write = wp
+        self._chorus_phase = phase
+        return out
+
+    def _phaser_coeff(self, center_hz):
+        w = np.tan(np.pi * float(center_hz) / float(self.rate))
+        return np.float32((w - 1.0) / (w + 1.0))
+
+    def _apply_phaser(self, source):
+        if self.phaser_mix <= 1e-4:
+            return source
+        mix = float(self.phaser_mix)
+        dry_gain = np.float32(1.0 - 0.35 * mix)
+        wet_gain = np.float32(0.7 * mix)
+        fb = np.float32(0.35)
+        phase = float(self._phaser_phase)
+        lfo_hz = 0.35
+        two_pi = 2.0 * np.pi
+        inv_rate = 1.0 / float(self.rate)
+        f_lo = 320.0
+        f_hi = 2200.0
+        x1 = self._phaser_x1
+        y1 = self._phaser_y1
+        fb_y = self._phaser_fb_y
+        out = np.empty_like(source)
+        for i in range(source.shape[0]):
+            phase += two_pi * lfo_hz * inv_rate
+            if phase >= two_pi:
+                phase -= two_pi
+            mod = 0.5 * (1.0 + np.sin(phase))
+            center = f_lo + mod * (f_hi - f_lo)
+            a = self._phaser_coeff(center)
+            x = np.float32(source[i]) + fb * fb_y
+            y = x
+            for stage in range(2):
+                x0 = y
+                y = a * x0 + x1[stage] - a * y1[stage]
+                x1[stage] = x0
+                y1[stage] = y
+            fb_y = y
+            out[i] = dry_gain * np.float32(source[i]) + wet_gain * y
+        self._phaser_phase = phase
+        self._phaser_x1 = x1
+        self._phaser_y1 = y1
+        self._phaser_fb_y = _ftz(fb_y)
+        return out
+
     def _distort(self, source):
         """Asymmetric soft clip at 4x, then lowpass before returning to 48 kHz.
 
@@ -2637,9 +2736,11 @@ class FastAmp:
         # Manual wah, then envelope Wah Wah, both before drive.
         source = self._apply_wah(source)
         source = self._apply_autowah(source)
+        source = self._apply_phaser(source)
         distorted = self._distort(source)
         distorted = self._apply_tone(distorted)
         distorted = self._apply_cab(distorted)
+        distorted = self._apply_chorus(distorted)
         self.cab_peak = float(np.max(np.abs(distorted))) if distorted.size else 0.0
         self.meters["cab"] = self.cab_peak
         frames = int(distorted.shape[0])
@@ -3249,6 +3350,8 @@ def validate_params(
     harmonize_scale=None,
     harmonize_root=None,
     harmonize_mix=None,
+    chorus_mix=None,
+    phaser_mix=None,
 ):
     if not 0.0 <= feedback <= 0.9 or not 0.0 <= mix <= 1.0 or not 0.0 <= volume <= 4.0:
         raise ValueError("feedback must be 0-0.9; mix must be 0-1; volume must be 0-4")
@@ -3300,6 +3403,10 @@ def validate_params(
             raise ValueError("harmonize_root must be an integer 0-11")
     if harmonize_mix is not None and not 0.0 <= float(harmonize_mix) <= 1.0:
         raise ValueError("harmonize_mix must be 0-1")
+    if chorus_mix is not None and not 0.0 <= float(chorus_mix) <= 1.0:
+        raise ValueError("chorus_mix must be 0-1")
+    if phaser_mix is not None and not 0.0 <= float(phaser_mix) <= 1.0:
+        raise ValueError("phaser_mix must be 0-1")
 
 
 class AmpSession:
@@ -3387,6 +3494,8 @@ class AmpSession:
             harmonize_mix = (
                 kwargs["harmonize_mix"] if kwargs.get("harmonize_mix") is not None else self.amp.harmonize_mix
             )
+            chorus_mix = kwargs["chorus_mix"] if kwargs.get("chorus_mix") is not None else self.amp.chorus_mix
+            phaser_mix = kwargs["phaser_mix"] if kwargs.get("phaser_mix") is not None else self.amp.phaser_mix
             validate_params(
                 feedback,
                 mix,
@@ -3415,6 +3524,8 @@ class AmpSession:
                 harmonize_scale=harmonize_scale,
                 harmonize_root=harmonize_root,
                 harmonize_mix=harmonize_mix,
+                chorus_mix=chorus_mix,
+                phaser_mix=phaser_mix,
             )
             self.amp.apply_params(**kwargs)
 
@@ -3451,6 +3562,8 @@ class AmpSession:
             harmonize_scale=config.get("harmonize_scale", "off"),
             harmonize_root=config.get("harmonize_root", 4),
             harmonize_mix=config.get("harmonize_mix", 0.0),
+            chorus_mix=config.get("chorus_mix", 0.0),
+            phaser_mix=config.get("phaser_mix", 0.0),
         )
         rate = int(config.get("rate", 48000))
         blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
@@ -3505,6 +3618,8 @@ class AmpSession:
             harmonize_scale=str(config.get("harmonize_scale") or "off"),
             harmonize_root=int(config.get("harmonize_root", 4)),
             harmonize_mix=float(config.get("harmonize_mix", 0.0)),
+            chorus_mix=float(config.get("chorus_mix", 0.0)),
+            phaser_mix=float(config.get("phaser_mix", 0.0)),
         )
         stored = {
             "device": dev_meta["device"],

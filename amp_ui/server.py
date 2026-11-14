@@ -65,6 +65,8 @@ PARAM_DEFAULTS = {
     "delay_ms": 380.0,
     "feedback": 0.35,
     "mix": 0.30,
+    "chorus_mix": 0.0,
+    "phaser_mix": 0.0,
     "volume": 0.35,
     "wah_freq": 900.0,
     "wah_q": 5.0,
