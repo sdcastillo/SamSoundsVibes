@@ -86,9 +86,184 @@ def input_stream_channels(input_info):
             f"Device {input_info.get('name', '?')!r} reports no input channels."
         )
     name = str(input_info.get("name", "")).lower()
+    if name in ("pulse", "pipewire"):
+        return min(2, max_in)
     if "scarlett" in name and "solo" in name:
         return 1
     return min(2, max_in)
+
+
+def _is_invalid_channels_error(exc):
+    return "invalid number of channels" in str(exc).lower()
+
+
+def _is_device_unavailable_error(exc):
+    msg = str(exc).lower()
+    return "-9985" in msg or "device unavailable" in msg
+
+
+def _input_channel_attempts(primary):
+    primary = int(primary)
+    if primary in (1, 2):
+        alternate = 2 if primary == 1 else 1
+        return [primary, alternate]
+    return [primary]
+
+
+def _try_open_portaudio_input(device, rate, blocksize, channels, callback):
+    """Try opening an input stream; retry channel count and latency when needed."""
+    last_error = None
+    for ch in _input_channel_attempts(channels):
+        for latency in (0.021, None):
+            try:
+                kwargs = {
+                    "device": device,
+                    "samplerate": rate,
+                    "blocksize": blocksize,
+                    "channels": ch,
+                    "dtype": "float32",
+                    "callback": callback,
+                }
+                if latency is not None:
+                    kwargs["latency"] = latency
+                return sd.InputStream(**kwargs), ch
+            except Exception as error:
+                last_error = error
+                if _is_invalid_channels_error(error) and ch != _input_channel_attempts(channels)[-1]:
+                    break
+                if latency == 0.021:
+                    continue
+    raise last_error if last_error else RuntimeError("Could not open audio input.")
+
+
+def _pulse_fallback_input_error(exc):
+    if isinstance(exc, sd.PortAudioError):
+        return True
+    if _is_device_unavailable_error(exc):
+        return True
+    msg = str(exc).lower()
+    return "error opening inputstream" in msg or "error opening input stream" in msg
+
+
+def resolve_pulse_guitar_source(prefer_query=None):
+    """Pick a Pulse/PipeWire capture source (never a monitor)."""
+    if _is_windows():
+        return None
+    result = subprocess.run(
+        ["pactl", "list", "short", "sources"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    sources = []
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        name = parts[1]
+        if name.endswith(".monitor") or ".monitor" in name:
+            continue
+        sources.append(name)
+    if not sources:
+        return None
+
+    prefer = (prefer_query or "").strip().lower()
+    if prefer and prefer not in ("auto", "scarlett"):
+        for name in sources:
+            if prefer in name.lower():
+                return name
+
+    def rank(name):
+        lower = name.lower()
+        score = 0
+        if "solo" in lower and ("scarlett" in lower or "focusrite" in lower):
+            score += 100
+        elif "scarlett" in lower or "focusrite" in lower:
+            score += 80
+        elif _matches_usb_interface(name):
+            score += 40
+        if "built-in" in lower or "builtin" in lower or "internal" in lower:
+            score -= 50
+        return score
+
+    usb = [name for name in sources if _matches_usb_interface(name)]
+    pool = usb if usb else sources
+    pool.sort(key=lambda name: (-rank(name), name))
+    return pool[0] if pool else None
+
+
+def _linux_pw_input_device_candidates():
+    pulse = None
+    pipewire = None
+    for index, device in enumerate(sd.query_devices()):
+        if int(device.get("max_input_channels") or 0) < 1:
+            continue
+        name = str(device.get("name", "")).strip().lower()
+        if name == "pulse":
+            pulse = (index, device)
+        elif name == "pipewire":
+            pipewire = (index, device)
+    ordered = []
+    if pulse is not None:
+        ordered.append(pulse)
+    if pipewire is not None:
+        ordered.append(pipewire)
+    return ordered
+
+
+def _open_linux_input_stream(input_device, input_channels, rate, blocksize, callback, input_query=None):
+    """Open ALSA capture; fall back to Pulse/PipeWire when the hw device is busy."""
+    input_info = sd.query_devices(input_device)
+    alsa_error = None
+    try:
+        stream, ch = _try_open_portaudio_input(
+            input_device, rate, blocksize, input_channels, callback
+        )
+        return stream, f"{input_info['name']} ({ch} ch)"
+    except Exception as error:
+        if not _pulse_fallback_input_error(error):
+            raise
+        alsa_error = error
+
+    pw_src = resolve_pulse_guitar_source(input_query)
+    candidates = _linux_pw_input_device_candidates()
+    if not candidates:
+        raise alsa_error
+
+    last_error = alsa_error
+    if pw_src:
+        os.environ["PULSE_SOURCE"] = pw_src
+
+    for dev_index, dev_info in candidates:
+        ch = min(2, int(dev_info.get("max_input_channels") or 1))
+        for latency in (0.021, None):
+            try:
+                kwargs = {
+                    "device": dev_index,
+                    "samplerate": rate,
+                    "blocksize": blocksize,
+                    "channels": ch,
+                    "dtype": "float32",
+                    "callback": callback,
+                }
+                if latency is not None:
+                    kwargs["latency"] = latency
+                stream = sd.InputStream(**kwargs)
+                label = f"PipeWire/Pulse: {pw_src or dev_info['name']} ({ch} ch)"
+                return stream, label
+            except Exception as error:
+                last_error = error
+                if latency == 0.021:
+                    continue
+    raise last_error
+
+
+def _open_windows_input_stream(input_device, input_channels, rate, blocksize, callback):
+    input_info = sd.query_devices(input_device)
+    stream, ch = _try_open_portaudio_input(
+        input_device, rate, blocksize, input_channels, callback
+    )
+    return stream, f"{input_info['name']} ({ch} ch)"
 
 
 def choose_device(query, channels, direction):
@@ -2935,24 +3110,47 @@ class AmpSession:
         }
         stored.update(amp.params_snapshot())
 
+        input_ready = threading.Event()
+        input_fail = [None]
+        input_query = (
+            config.get("input_device")
+            or dev_meta.get("input_device")
+            or dev_meta.get("device")
+        )
+
         def run_input():
             nonlocal amp
             try:
-                with sd.InputStream(
-                    device=input_device,
-                    samplerate=rate,
-                    blocksize=blocksize,
-                    channels=input_channels,
-                    dtype="float32",
-                    latency=0.021,
-                    callback=amp.input_callback,
-                ):
+                if _is_windows():
+                    stream, input_label = _open_windows_input_stream(
+                        input_device,
+                        input_channels,
+                        rate,
+                        blocksize,
+                        amp.input_callback,
+                    )
+                else:
+                    stream, input_label = _open_linux_input_stream(
+                        input_device,
+                        input_channels,
+                        rate,
+                        blocksize,
+                        amp.input_callback,
+                        input_query=input_query,
+                    )
+                with stream:
+                    with self._lock:
+                        self.config["input_name"] = input_label
+                        stored["input_name"] = input_label
+                    input_ready.set()
                     while amp.running:
                         time.sleep(0.2)
             except Exception as error:
+                input_fail[0] = error
                 with self._lock:
                     self._error = str(error)
                 amp.running = False
+                input_ready.set()
 
         music = None
         threads = []
@@ -2986,11 +3184,19 @@ class AmpSession:
             self._threads = threads
         for thread in threads:
             thread.start()
+        if not input_ready.wait(timeout=2.5):
+            self.stop()
+            raise RuntimeError("Timed out opening audio input.")
+        if input_fail[0] is not None:
+            self.stop()
+            raise RuntimeError(str(input_fail[0]))
+        with self._lock:
+            input_label = self.config.get("input_name", f"{input_info['name']} ({input_channels} ch)")
         if _is_windows():
             print("Windows WASAPI Guitar Amp (UI session)", flush=True)
         else:
             print("Fast Direct ALSA Guitar Amp (UI session)", flush=True)
-        print(f"Input:  {input_info['name']} ({input_channels} ch)", flush=True)
+        print(f"Input:  {input_label}", flush=True)
         print(f"Output: {output_label}", flush=True)
 
     def stop(self):
