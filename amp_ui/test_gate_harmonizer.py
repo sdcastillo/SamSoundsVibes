@@ -55,6 +55,11 @@ SIGNATURE_ORDER = [
     "Muse Bellamy Rhythm (Touch FX)",
     "Muse Bellamy Lead Solo 1",
     "Muse Bellamy Solo 2 (Kaoss)",
+    "Metallica Clean (Nothing Else Matters)",
+    "Seek and Destroy (Metallica Heavy)",
+    "Message in a Bottle (Chorus Clean)",
+    "Johnny B. Goode (Chuck Berry)",
+    "Beatles Abbey Road Chime",
 ]
 
 QUICK_PRESETS = [
@@ -220,17 +225,17 @@ def test_phaser_changes_signal():
 def test_list_presets_signature_first():
     data = list_presets()
     rows = data["presets"]
-    assert len(rows) == 162
+    assert len(rows) == 167
     assert rows[0]["category"] == "Signature"
-    assert rows[33]["category"] == "Signature"
-    assert rows[34].get("category") is None
+    assert rows[38]["category"] == "Signature"
+    assert rows[39].get("category") is None
 
 
 def test_signature_preset_order_and_slots():
     path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     presets = data["presets"]
-    assert len(presets) == 34
+    assert len(presets) == 39
     for index, row in enumerate(presets):
         assert row["slot"] == 200 + index
         assert row["name"] == SIGNATURE_ORDER[index]
@@ -322,6 +327,46 @@ def test_midnight_jazz_lead_no_wah():
     play = preset["play"]
     assert float(play["wah_mix"]) == 0.0
     assert float(play.get("autowah", 0)) == 0.0
+
+
+def test_for_the_love_of_god_cleaner_laser_off():
+    preset = get_preset(name="For the Love of God (Vai Solo)")
+    play = preset["play"]
+    assert int(play.get("crowd_sustain", 0) or 0) == 0
+    assert float(play["drive"]) <= 21.0
+
+
+def test_metallica_clean_nothing_else_matters():
+    preset = get_preset(name="Metallica Clean (Nothing Else Matters)")
+    play = preset["play"]
+    assert float(play["chorus_mix"]) >= 0.4
+    assert float(play["drive"]) <= 5.0
+
+
+def test_message_in_a_bottle_chorus_clean():
+    preset = get_preset(name="Message in a Bottle (Chorus Clean)")
+    play = preset["play"]
+    assert float(play["chorus_mix"]) >= 0.6
+
+
+def test_new_heavy_and_vintage_signature_presets_load():
+    names = (
+        "Seek and Destroy (Metallica Heavy)",
+        "Johnny B. Goode (Chuck Berry)",
+        "Beatles Abbey Road Chime",
+    )
+    for name in names:
+        preset = get_preset(name=name)
+        params = engine_params(preset)
+        validate_params(
+            params["feedback"],
+            params["mix"],
+            params["volume"],
+            noise_gate=params.get("noise_gate"),
+            chorus_mix=params.get("chorus_mix"),
+            phaser_mix=params.get("phaser_mix"),
+        )
+        assert params["preset"] == name
 
 
 def test_signature_quick_presets_load():
@@ -431,6 +476,10 @@ def main():
         test_midnight_jazz_lead_no_wah,
         test_signature_quick_presets_load,
         test_signature_presets_audible_and_balanced,
+        test_for_the_love_of_god_cleaner_laser_off,
+        test_metallica_clean_nothing_else_matters,
+        test_message_in_a_bottle_chorus_clean,
+        test_new_heavy_and_vintage_signature_presets_load,
     ]
     for test in tests:
         test()
