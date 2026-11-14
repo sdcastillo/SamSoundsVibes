@@ -35,13 +35,28 @@ def _env_port():
 
 
 try:
-    from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
+    from fastapi import FastAPI, WebSocket, WebSocketDisconnect
     from fastapi.responses import FileResponse, JSONResponse
     from fastapi.staticfiles import StaticFiles
     import uvicorn
 except ImportError as error:
     print("Install amp UI deps: bash scripts/install-linux.sh  (or scripts/start-amp-ui.sh)", file=sys.stderr)
     raise SystemExit(1) from error
+
+
+def _multipart_installed() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("multipart") is not None
+
+
+MULTIPART_AVAILABLE = _multipart_installed()
+if not MULTIPART_AVAILABLE:
+    print(
+        "Video upload: python-multipart is not installed — amp runs, upload returns 503. "
+        "Run: bash scripts/start-amp-ui.sh",
+        file=sys.stderr,
+    )
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -767,12 +782,7 @@ async def api_video_stop(take_id: str, payload: dict = None):
     return {"ok": True, "take": _video_take_view(take_id), "audio_duration_s": duration}
 
 
-@app.post("/api/video/{take_id}/upload")
-async def api_video_upload(
-    take_id: str,
-    file: UploadFile = File(...),
-    client_video_start_ms: float | None = Form(default=None),
-):
+async def _process_video_upload(take_id: str, file, client_video_start_ms):
     try:
         take_id = validate_take_id(take_id)
     except ValueError as error:
@@ -817,6 +827,29 @@ async def api_video_upload(
     except Exception as error:
         return JSONResponse(status_code=500, content={"error": f"Mux failed: {error}"})
     return {"ok": True, "take": _video_take_view(take_id)}
+
+
+if MULTIPART_AVAILABLE:
+    from fastapi import File, Form, UploadFile
+
+    @app.post("/api/video/{take_id}/upload")
+    async def api_video_upload(
+        take_id: str,
+        file: UploadFile = File(...),
+        client_video_start_ms: float | None = Form(default=None),
+    ):
+        return await _process_video_upload(take_id, file, client_video_start_ms)
+else:
+
+    @app.post("/api/video/{take_id}/upload")
+    async def api_video_upload_degraded(take_id: str):
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": "Video upload needs python-multipart. Re-run: bash scripts/start-amp-ui.sh",
+                "video_upload_degraded": True,
+            },
+        )
 
 
 @app.get("/api/video/{take_id}")

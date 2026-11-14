@@ -12,21 +12,61 @@ fi
 
 VENV="$ROOT/.venv"
 PY="$VENV/bin/python"
+REQ_MAIN="$ROOT/requirements-amp-ui.txt"
+REQ_FAST="$ROOT/requirements-amp-ui-fast.txt"
+REQ_STAMP="$VENV/.req_stamp"
+
+compute_req_stamp() {
+  {
+    sha256sum "$REQ_MAIN"
+    if [[ -f "$REQ_FAST" ]]; then
+      sha256sum "$REQ_FAST"
+    fi
+  } | sha256sum | awk '{print $1}'
+}
+
+core_imports_ok() {
+  "$PY" -c "import fastapi, uvicorn, sounddevice, numpy" 2>/dev/null
+}
+
+install_requirements() {
+  echo "Installing amp UI dependencies into .venv …"
+  if ! "$PY" -m pip install -U pip 2>/dev/null; then
+    echo "Note: pip upgrade skipped." >&2
+  fi
+  if ! "$PY" -m pip install -r "$REQ_MAIN"; then
+    if core_imports_ok; then
+      echo "Warning: pip install failed; continuing with existing packages." >&2
+      return 1
+    fi
+    echo "Could not install requirements and core imports are missing." >&2
+    exit 1
+  fi
+  if "$PY" -m pip install -r "$REQ_FAST" 2>/dev/null; then
+    echo "Optional numba installed (faster Cathedral-class LASER presets)."
+  else
+    echo "Optional numba not installed; LASER presets use the Python path (still works)."
+  fi
+  return 0
+}
 
 ensure_venv() {
   if [[ ! -d "$VENV" ]]; then
     echo "Creating project virtualenv at $VENV …"
     python3 -m venv "$VENV"
   fi
-  if ! "$PY" -c "import fastapi, uvicorn, sounddevice, numpy" 2>/dev/null; then
-    echo "Installing amp UI dependencies into .venv …"
-    "$PY" -m pip install -U pip
-    "$PY" -m pip install -r "$ROOT/requirements-amp-ui.txt"
-    if "$PY" -m pip install -r "$ROOT/requirements-amp-ui-fast.txt" 2>/dev/null; then
-      echo "Optional numba installed (faster Cathedral-class LASER presets)."
-    else
-      echo "Optional numba not installed; LASER presets use the Python path (still works)."
-    fi
+  local want
+  want="$(compute_req_stamp)"
+  if [[ -f "$REQ_STAMP" ]] && [[ "$(cat "$REQ_STAMP")" == "$want" ]] && core_imports_ok; then
+    return 0
+  fi
+  if [[ ! -f "$REQ_STAMP" ]] || [[ "$(cat "$REQ_STAMP")" != "$want" ]]; then
+    echo "Requirements changed or venv not synced; refreshing packages …"
+  elif ! core_imports_ok; then
+    echo "Core imports missing; refreshing packages …"
+  fi
+  if install_requirements; then
+    echo "$want" > "$REQ_STAMP"
   fi
 }
 

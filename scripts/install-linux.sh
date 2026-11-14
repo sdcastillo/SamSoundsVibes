@@ -55,6 +55,13 @@ else
   echo "Note: numba optional package skipped or failed; amp runs without it."
 fi
 
+{
+  sha256sum "$ROOT/requirements-amp-ui.txt"
+  if [[ -f "$ROOT/requirements-amp-ui-fast.txt" ]]; then
+    sha256sum "$ROOT/requirements-amp-ui-fast.txt"
+  fi
+} | sha256sum | awk '{print $1}' > "$VENV/.req_stamp"
+
 cat <<'EOF'
 
 Linux packages are installed into the project .venv (no system pip; PEP 668 safe).
