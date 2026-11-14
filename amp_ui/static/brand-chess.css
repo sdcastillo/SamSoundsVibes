@@ -334,3 +334,83 @@ body { background: #0B1F3A; color: #F7F7F7; }
 /* Chrome overrides for teal leftovers (loaded last) */
 .practice-pill { background: #2A2A2A; color: #D4AF37; border: 1px solid #D4AF37; }
 .mode-tabs button[aria-selected="false"] { background: #2A2A2A; color: #F7F7F7; border: 1px solid #D4AF37; }
+
+/* Touch FX LIVE Pad — Sam Castle glassmorphism (main rig area) */
+#rig-panels .xy-pad-panel {
+  border-radius: 20px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background:
+    linear-gradient(145deg, rgba(22, 51, 84, 0.92) 0%, rgba(11, 31, 58, 0.88) 48%, rgba(17, 17, 17, 0.75) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 247, 247, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.35),
+    0 0 40px rgba(120, 230, 255, 0.08);
+  backdrop-filter: blur(10px);
+}
+#rig-panels .xy-pad-panel h2 {
+  color: #D4AF37;
+  text-shadow: 0 0 18px rgba(212, 175, 55, 0.35);
+}
+#rig-panels .xy-pad-lede,
+#rig-panels .xy-hint {
+  color: rgba(247, 247, 247, 0.82);
+}
+#rig-panels .xy-pad-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#rig-panels .xy-map-pill {
+  font-size: 0.78rem;
+  padding: 6px 10px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(120, 230, 255, 0.35);
+  color: #78E6FF;
+}
+#rig-panels .xy-map-pill:hover {
+  border-color: #D4AF37;
+  color: #D4AF37;
+}
+#rig-panels .xy-pad {
+  border-radius: 20px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background:
+    radial-gradient(circle at 30% 25%, rgba(120, 230, 255, 0.14), transparent 45%),
+    radial-gradient(circle at 70% 75%, rgba(212, 175, 55, 0.22), transparent 50%),
+    linear-gradient(160deg, #163354 0%, #0B1F3A 55%, #111111 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 230, 255, 0.2),
+    inset 0 0 48px rgba(212, 175, 55, 0.08),
+    0 8px 28px rgba(0, 0, 0, 0.4);
+}
+#rig-panels .xy-grid {
+  background-image:
+    linear-gradient(to right, rgba(212, 175, 55, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 230, 255, 0.12) 1px, transparent 1px);
+  background-size: 12.5% 12.5%;
+}
+#rig-panels .xy-axis-label {
+  color: #D4AF37;
+  text-shadow: 0 0 10px rgba(120, 230, 255, 0.45);
+}
+#rig-panels .xy-cursor {
+  background: radial-gradient(circle at 35% 35%, #78E6FF, #D4AF37);
+  box-shadow:
+    0 0 0 3px rgba(120, 230, 255, 0.4),
+    0 0 24px rgba(212, 175, 55, 0.65),
+    0 0 36px rgba(120, 230, 255, 0.35);
+}
+#rig-panels .xy-pad.is-active .xy-cursor {
+  box-shadow:
+    0 0 0 4px rgba(247, 247, 247, 0.35),
+    0 0 32px rgba(212, 175, 55, 0.9),
+    0 0 48px rgba(120, 230, 255, 0.55);
+}
+#rig-panels .xy-readout strong,
+#rig-panels .xy-readout output {
+  color: #D4AF37;
+}
+#rig-panels .xy-cc {
+  color: #78E6FF;
+}

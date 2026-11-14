@@ -721,6 +721,34 @@
       x: { param: "wah_freq", min: 250, max: 2200, scale: "log" },
       y: { param: "wah_mix", min: 0, max: 1 },
     },
+    muse_kaoss: {
+      doc: "Muse Kaoss · X→phaser · Y→delay",
+      xLabel: "Phaser →",
+      yLabel: "↑ Delay",
+      x: { param: "phaser_mix", min: 0, max: 1 },
+      y: { param: "delay_ms", min: 50, max: 800 },
+    },
+    muse_wah: {
+      doc: "Muse wah · X→wah freq · Y→wah mix",
+      xLabel: "Wah Hz →",
+      yLabel: "↑ Wah",
+      x: { param: "wah_freq", min: 250, max: 2200, scale: "log" },
+      y: { param: "wah_mix", min: 0, max: 1 },
+    },
+    drive_chorus: {
+      doc: "X→drive · Y→chorus",
+      xLabel: "Drive →",
+      yLabel: "↑ Chorus",
+      x: { param: "drive", min: 0, max: 40 },
+      y: { param: "chorus_mix", min: 0, max: 1 },
+    },
+    drive_phaser: {
+      doc: "X→drive · Y→phaser",
+      xLabel: "Drive →",
+      yLabel: "↑ Phaser",
+      x: { param: "drive", min: 0, max: 40 },
+      y: { param: "phaser_mix", min: 0, max: 1 },
+    },
   };
 
   let xyNorm = { x: 0.5, y: 0.5 };
@@ -887,6 +915,16 @@
         updateXyReadout();
       });
     }
+
+    document.querySelectorAll(".xy-map-pill").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const key = btn.getAttribute("data-xy-map");
+        if (!key || !XY_MAPS[key] || !mapSelect) return;
+        mapSelect.value = key;
+        syncXyFromParams();
+        updateXyReadout();
+      });
+    });
 
     if (holdBtn) {
       holdBtn.addEventListener("click", function () {

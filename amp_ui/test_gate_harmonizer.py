@@ -41,6 +41,20 @@ SIGNATURE_ORDER = [
     "Cathedral Choir (+2 Oct)",
     "Cosmic Bell (+4 Oct)",
     "Turntable Glitch",
+    "Ain't Talkin' 'Bout Love",
+    "Panama (EVH Brown Sound)",
+    "Crazy Train (Randy Rhoads Lead)",
+    "Always With Me, Always With You",
+    "For the Love of God (Vai Solo)",
+    "Tender Surrender (Vai Swells)",
+    "Brian May (Brighton Rock)",
+    "Joe Perry (Walk This Way)",
+    "Heart (Barracuda)",
+    "Are You Gonna Be My Girl",
+    "Mississippi Queen",
+    "Muse Bellamy Rhythm (Touch FX)",
+    "Muse Bellamy Lead Solo 1",
+    "Muse Bellamy Solo 2 (Kaoss)",
 ]
 
 QUICK_PRESETS = [
@@ -48,6 +62,8 @@ QUICK_PRESETS = [
     "80s Arena Rock Solo",
     "Spotlight Solo",
     "Marshall Crunch Rhythm",
+    "Panama (EVH Brown Sound)",
+    "Muse Bellamy Lead Solo 1",
 ]
 
 FLAT_EQ = (0.5, 0.55, 0.5)
@@ -93,6 +109,74 @@ def _dominant(signal, lo=80.0, hi=4000.0):
     return float(freqs[mask][np.argmax(power[mask])])
 
 
+def _rms(signal):
+    samples = np.asarray(signal, dtype=np.float64)
+    if samples.size == 0:
+        return 0.0
+    return float(np.sqrt(np.mean(samples * samples)))
+
+
+def _pick_test_signal(seconds=1.65):
+    n = int(RATE * seconds)
+    out = np.zeros(n, dtype=np.float32)
+    for pt in np.arange(0.08, seconds - 0.1, 0.2):
+        i0 = int(pt * RATE)
+        seg = min(int(0.28 * RATE), n - i0)
+        tt = np.arange(seg, dtype=np.float64) / RATE
+        pluck = 0.62 * np.sin(2.0 * np.pi * A2 * tt) * np.exp(-4.5 * tt)
+        out[i0 : i0 + seg] += pluck.astype(np.float32)
+    return out
+
+
+_PICK_TEST_SIGNAL = _pick_test_signal()
+
+
+def _render_preset_play(play: dict) -> float:
+    params = engine_params({"play": _play_complete(play), "name": play.get("preset", "")})
+    params.pop("preset", None)
+    # Level check uses a pick burst; swell/auto-wah/octave-down can silence steady tones.
+    params["volume_swell"] = 0.0
+    params["autowah"] = 0.0
+    params["octave_down"] = 0.0
+    amp = FastAmp(
+        RATE,
+        float(params["delay_ms"]),
+        float(params["feedback"]),
+        float(params["mix"]),
+        float(params["drive"]),
+        float(params["volume"]),
+        bass=float(params["bass"]),
+        mid=float(params["mid"]),
+        treble=float(params["treble"]),
+        presence=float(params["presence"]),
+        wah_freq=float(params["wah_freq"]),
+        wah_q=float(params["wah_q"]),
+        wah_mix=float(params["wah_mix"]),
+        ir=str(params.get("ir") or ""),
+        ir_mix=float(params["ir_mix"]),
+        low_cut=float(params["low_cut"]),
+        high_cut=float(params["high_cut"]),
+        aw_sens=float(params["aw_sens"]),
+        aw_range=float(params["aw_range"]),
+        aw_q=float(params["aw_q"]),
+        aw_mix=float(params["aw_mix"]),
+        crowd_scratch=float(params["crowd_scratch"]),
+        crowd_octave=int(params["crowd_octave"]),
+        crowd_sustain=int(params["crowd_sustain"]),
+        noise_gate=float(params["noise_gate"]),
+        harmonize_scale=str(params["harmonize_scale"]),
+        harmonize_root=int(params["harmonize_root"]),
+        harmonize_mix=float(params["harmonize_mix"]),
+        chorus_mix=float(params["chorus_mix"]),
+        phaser_mix=float(params["phaser_mix"]),
+    )
+    amp.signaled = True
+    y = _run_blocks(amp, _PICK_TEST_SIGNAL)
+    tail_start = int(len(y) * 0.25)
+    tail_end = int(len(y) * 0.95)
+    return _rms(y[tail_start:tail_end])
+
+
 def test_noise_gate_clamps_hiss():
     os.environ.pop("AMP_GATE_OFF", None)
     amp = _amp(noise_gate=0.55)
@@ -136,17 +220,17 @@ def test_phaser_changes_signal():
 def test_list_presets_signature_first():
     data = list_presets()
     rows = data["presets"]
-    assert len(rows) == 148
+    assert len(rows) == 162
     assert rows[0]["category"] == "Signature"
-    assert rows[19]["category"] == "Signature"
-    assert rows[20].get("category") is None
+    assert rows[33]["category"] == "Signature"
+    assert rows[34].get("category") is None
 
 
 def test_signature_preset_order_and_slots():
     path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     presets = data["presets"]
-    assert len(presets) == 20
+    assert len(presets) == 34
     for index, row in enumerate(presets):
         assert row["slot"] == 200 + index
         assert row["name"] == SIGNATURE_ORDER[index]
@@ -183,6 +267,54 @@ def test_signature_presets_sculpted_and_valid():
             chorus_mix=params.get("chorus_mix"),
             phaser_mix=params.get("phaser_mix"),
         )
+
+
+def _signature_specialty_voice(play: dict) -> bool:
+    return (
+        float(play["drive"]) < 5.0
+        or float(play.get("octave_down", 0.0)) > 0.5
+        or int(play.get("crowd_octave", 0) or 0) >= 2
+    )
+
+
+def test_signature_presets_audible_and_balanced():
+    os.environ["AMP_GATE_OFF"] = "1"
+    path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rms_vals = []
+    standard_vals = []
+    for row in data["presets"]:
+        play = _play_complete(row["play"])
+        level = _render_preset_play(play)
+        rms_vals.append((row, level))
+        if _signature_specialty_voice(play):
+            assert level >= 0.002, (row["name"], level)
+        else:
+            assert level >= 0.055, (row["name"], level)
+            standard_vals.append(level)
+    median = float(np.median(standard_vals))
+    for row, level in rms_vals:
+        play = _play_complete(row["play"])
+        if _signature_specialty_voice(play):
+            continue
+        ratio = level / max(median, 1e-6)
+        assert 0.5 <= ratio <= 2.0, (row["name"], level, median, ratio)
+
+
+def test_aint_talkin_bout_love_phaser_no_chorus():
+    preset = get_preset(name="Ain't Talkin' 'Bout Love")
+    play = preset["play"]
+    assert float(play["phaser_mix"]) > 0.4
+    assert float(play["chorus_mix"]) == 0.0
+
+
+def test_panama_evh_and_pv_panama_heavy():
+    for name in ("Panama (EVH Brown Sound)", "PV Panama"):
+        preset = get_preset(name=name)
+        play = preset["play"]
+        assert float(play["treble"]) >= 0.70, name
+        assert float(play["drive"]) >= 26.0, name
+        assert float(play.get("phaser_mix", 0.0)) > 0.0, name
 
 
 def test_midnight_jazz_lead_no_wah():
@@ -283,6 +415,7 @@ def test_signature_presets_audible_and_balanced():
 
 
 def main():
+    os.environ["AMP_GATE_OFF"] = "1"
     tests = [
         test_noise_gate_clamps_hiss,
         test_noise_gate_passes_note,
@@ -292,6 +425,9 @@ def main():
         test_list_presets_signature_first,
         test_signature_preset_order_and_slots,
         test_signature_presets_sculpted_and_valid,
+        test_signature_presets_audible_and_balanced,
+        test_aint_talkin_bout_love_phaser_no_chorus,
+        test_panama_evh_and_pv_panama_heavy,
         test_midnight_jazz_lead_no_wah,
         test_signature_quick_presets_load,
         test_signature_presets_audible_and_balanced,
