@@ -5,19 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="keywords" content="artificial intelligence, superintelligence, SI">
   <title>Guitar Amp | SamSoundsVibes</title>
-  <link rel="stylesheet" href="static/app.css?v=gestures1">
+  <link rel="stylesheet" href="static/app.css?v=play1">
   <link rel="stylesheet" href="static/practice.css?v=theme4">
   <link rel="stylesheet" href="static/staff-lab.css?v=theme4">
   <link rel="stylesheet" href="static/song-studio.css?v=theme4">
 </head>
 <body>
   <main>
-    <p><a href="https://sdcastillo.github.io/SamSoundsVibes/">← SamSoundsVibes</a></p>
-    <header>
-      <h1>Guitar Amp</h1>
-      <p><a href="/crowd">Crowd Fx — iPhone</a></p>
-      <p class="lede">Plug in your Scarlett Solo, set direct monitor OFF, then Start. Guitar goes in the Solo. Playback goes to the system default output, which is the Logitech headset when that is the default.</p>
-    </header>
+    <div class="play-bar" aria-label="Play">
+      <div class="play-bar-copy">
+        <p class="home-link"><a href="https://sdcastillo.github.io/SamSoundsVibes/">← SamSoundsVibes</a></p>
+        <h1>Guitar Amp</h1>
+        <p class="lede">Plug the guitar into the Scarlett, direct monitor off, then Start. Headphones are the system output.</p>
+      </div>
+      <div class="play-bar-actions">
+        <button type="button" id="start">Start amp</button>
+        <button type="button" id="stop" class="secondary" disabled>Stop</button>
+        <label class="block-size" for="blocksize">Block size
+          <select id="blocksize" aria-label="Audio block size">
+            <option value="256">256 · lower latency</option>
+            <option value="512" selected>512 · fewer xruns</option>
+          </select>
+        </label>
+      </div>
+      <p id="error" class="error" hidden></p>
+    </div>
 
     <section class="status-bar" aria-live="polite">
       <span id="run-state" class="pill stopped">Stopped</span>
@@ -28,43 +40,6 @@
       <span id="clip-in" class="pill clip-pill" hidden>Input clip</span>
       <span id="clip-out" class="pill clip-pill" hidden>Output limit</span>
       <span id="handoff-readout" class="detail">Underruns 0 · Overruns 0 · Xruns 0 · Drift 0</span>
-    </section>
-
-    <section class="panel guitar-cues" aria-label="Guitar-to-Text">
-      <h2>Guitar-to-Text</h2>
-      <p id="gesture-status" class="gesture-status">Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.</p>
-      <div class="gesture-latest-row">
-        <p id="gesture-latest" class="gesture-latest" aria-live="polite">—</p>
-        <button type="button" id="gesture-copy" class="secondary">Copy</button>
-      </div>
-      <div class="gesture-table-wrap">
-        <table class="gesture-map">
-          <thead>
-            <tr><th>Play</th><th>Text cue</th><th>Guitar tab</th></tr>
-          </thead>
-          <tbody id="gesture-map-body">
-            <tr data-cue="status update"><td>E A D</td><td>status update</td><td>e|--0--5--10--|</td></tr>
-            <tr data-cue="next chapter"><td>G B E</td><td>next chapter</td><td>e|--3--7--12--|</td></tr>
-            <tr data-cue="next field guide promo draft"><td>A C E</td><td>next field guide promo draft</td><td>e|--5--8--12--|</td></tr>
-            <tr data-cue="quick security check"><td>E G B</td><td>quick security check</td><td>e|--0--3--7---|</td></tr>
-            <tr data-cue="election forecast summary"><td>D F# A</td><td>election forecast summary</td><td>D|--0--4--7---|</td></tr>
-            <tr data-cue="keep going"><td>C E G</td><td>keep going</td><td>e|--8--12--15-|</td></tr>
-            <tr data-cue="next"><td>G B D</td><td>next</td><td>e|--3--7--10--|</td></tr>
-            <tr data-cue="show me"><td>A C# E</td><td>show me</td><td>e|--5--9--12--|</td></tr>
-            <tr data-cue="fix it"><td>E G# B</td><td>fix it</td><td>e|--0--4--7---|</td></tr>
-            <tr data-cue="render"><td>D F A</td><td>render</td><td>D|--0--3--7---|</td></tr>
-            <tr data-cue="pause"><td>B D F#</td><td>pause</td><td>e|--7--10--14-|</td></tr>
-            <tr data-cue="status update"><td>Hold E2 ~1.5s</td><td>status update</td><td>E|--0--|</td></tr>
-            <tr data-cue="next chapter"><td>Hold A2 ~1.5s</td><td>next chapter</td><td>A|--0--|</td></tr>
-            <tr data-cue="start recording"><td>Hold D3 ~1.5s</td><td>start recording</td><td>D|--0--|</td></tr>
-            <tr data-cue="next field guide promo draft"><td>Hold G3 ~1.5s</td><td>next field guide promo draft</td><td>G|--0--|</td></tr>
-            <tr data-cue="quick security check"><td>Hold B3 ~1.5s</td><td>quick security check</td><td>B|--0--|</td></tr>
-            <tr data-cue="election forecast summary"><td>Hold E4 ~1.5s</td><td>election forecast summary</td><td>e|--0--|</td></tr>
-            <tr data-cue="yes"><td>E picked 3 times</td><td>yes</td><td>e|--0--0--0--|</td></tr>
-            <tr data-cue="no"><td>B picked 3 times</td><td>no</td><td>B|--0--0--0--|</td></tr>
-          </tbody>
-        </table>
-      </div>
     </section>
 
     <div class="mode-tabs" role="tablist" aria-label="Amp sections">
@@ -98,6 +73,160 @@
       </div>
     </section>
 
+    <div id="rig-panels">
+    <section class="panel play-strip" aria-label="While you play">
+      <h2>While you play</h2>
+      <div class="control" data-param="volume">
+        <div class="control-head"><span>Volume</span><output id="out-volume">0.35</output></div>
+        <input type="range" id="volume" min="0" max="4" step="0.05" value="0.35">
+      </div>
+      <p class="crowd-link"><a href="/crowd">Crowd Fx — iPhone</a></p>
+      <p id="gesture-status" class="gesture-status">Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.</p>
+      <div class="gesture-latest-row">
+        <p id="gesture-latest" class="gesture-latest" aria-live="polite">—</p>
+        <button type="button" id="gesture-copy" class="secondary">Copy</button>
+      </div>
+    </section>
+
+    <div class="tone-cards">
+      <section class="tone-card card-gain" aria-label="Gain">
+        <h2>Gain</h2>
+        <div class="control" data-param="drive">
+          <div class="control-head"><span>Drive</span><output id="out-drive">18</output></div>
+          <input type="range" id="drive" min="0" max="40" step="0.5" value="18">
+        </div>
+      </section>
+
+      <section class="tone-card card-tone" aria-label="Tone">
+        <h2>Tone</h2>
+        <div class="tone-eq">
+          <div class="control tone-bass" data-param="bass">
+            <div class="control-head"><span>Bass</span><output id="out-bass">0.50</output></div>
+            <input type="range" id="bass" min="0" max="1" step="0.01" value="0.5">
+          </div>
+          <div class="control tone-mid" data-param="mid">
+            <div class="control-head"><span>Mid</span><output id="out-mid">0.50</output></div>
+            <input type="range" id="mid" min="0" max="1" step="0.01" value="0.5">
+          </div>
+          <div class="control tone-treble" data-param="treble">
+            <div class="control-head"><span>Treble</span><output id="out-treble">0.50</output></div>
+            <input type="range" id="treble" min="0" max="1" step="0.01" value="0.5">
+          </div>
+          <div class="control tone-presence" data-param="presence">
+            <div class="control-head"><span>Presence</span><output id="out-presence">0.50</output></div>
+            <input type="range" id="presence" min="0" max="1" step="0.01" value="0.5">
+          </div>
+        </div>
+      </section>
+
+      <section class="tone-card card-space" aria-label="Space">
+        <h2>Space</h2>
+        <div class="control" data-param="delay_ms">
+          <div class="control-head"><span>Delay (ms)</span><output id="out-delay_ms">380</output></div>
+          <input type="range" id="delay_ms" min="50" max="800" step="1" value="380">
+        </div>
+        <div class="control" data-param="feedback">
+          <div class="control-head"><span>Feedback</span><output id="out-feedback">0.35</output></div>
+          <input type="range" id="feedback" min="0" max="0.9" step="0.01" value="0.35">
+        </div>
+        <div class="control" data-param="mix">
+          <div class="control-head"><span>Wet mix</span><output id="out-mix">0.30</output></div>
+          <input type="range" id="mix" min="0" max="1" step="0.01" value="0.30">
+        </div>
+      </section>
+
+      <section class="tone-card card-wah" aria-label="Wah">
+        <h2>Wah</h2>
+        <div class="control" data-param="wah_freq">
+          <div class="control-head"><span>Wah freq (Hz)</span><output id="out-wah_freq">900</output></div>
+          <input type="range" id="wah_freq" min="250" max="2200" step="5" value="900">
+        </div>
+        <div class="control" data-param="wah_q">
+          <div class="control-head"><span>Wah Q</span><output id="out-wah_q">5.00</output></div>
+          <input type="range" id="wah_q" min="0.5" max="12" step="0.1" value="5">
+        </div>
+        <div class="control" data-param="wah_mix">
+          <div class="control-head"><span>Wah mix</span><output id="out-wah_mix">0.00</output></div>
+          <input type="range" id="wah_mix" min="0" max="1" step="0.01" value="0">
+        </div>
+        <div class="control" data-param="autowah">
+          <div class="control-head"><span>Wah Wah</span><output id="out-autowah">0.00</output></div>
+          <button type="button" class="octave-down-btn" id="autowah-btn" aria-pressed="false">
+            <span class="octave-down-dot" aria-hidden="true"></span>
+            <span class="autowah-btn-text">Wah Wah: OFF</span>
+          </button>
+          <input type="range" id="autowah" min="0" max="1" step="1" value="0" hidden>
+        </div>
+        <div class="control" data-param="aw_sens">
+          <div class="control-head"><span>Wah Wah sensitivity</span><output id="out-aw_sens">0.60</output></div>
+          <input type="range" id="aw_sens" min="0" max="1" step="0.01" value="0.6">
+        </div>
+        <div class="control" data-param="aw_range">
+          <div class="control-head"><span>Wah Wah range</span><output id="out-aw_range">0.70</output></div>
+          <input type="range" id="aw_range" min="0" max="1" step="0.01" value="0.7">
+        </div>
+        <div class="control" data-param="aw_q">
+          <div class="control-head"><span>Wah Wah Q</span><output id="out-aw_q">5.00</output></div>
+          <input type="range" id="aw_q" min="2" max="10" step="0.1" value="5">
+        </div>
+        <div class="control" data-param="aw_mix">
+          <div class="control-head"><span>Wah Wah mix</span><output id="out-aw_mix">0.80</output></div>
+          <input type="range" id="aw_mix" min="0" max="1" step="0.01" value="0.8">
+        </div>
+      </section>
+
+      <section class="tone-card card-pitch" aria-label="Pitch">
+        <h2>Pitch</h2>
+        <div class="control" data-param="octave_down">
+          <div class="control-head"><span>Down-Octave (Bass Mode)</span><output id="out-octave_down">0.00</output></div>
+          <input type="range" id="octave_down" min="0" max="1" step="0.01" value="0">
+        </div>
+        <button type="button" id="octave-down-btn" class="octave-down-btn" aria-pressed="false">
+          <span class="octave-down-dot" aria-hidden="true"></span>
+          <span class="octave-btn-text">Down-Octave: OFF (Guitar Pitch)</span>
+        </button>
+      </section>
+
+      <section class="tone-card card-cab" aria-label="Cabinet">
+        <h2>Cabinet</h2>
+        <label for="ir">Cabinet IR</label>
+        <select id="ir" aria-label="Cabinet impulse response">
+          <option value="">Cab off</option>
+        </select>
+        <div class="control" data-param="ir_mix">
+          <div class="control-head"><span>Cab mix</span><output id="out-ir_mix">0.00</output></div>
+          <input type="range" id="ir_mix" min="0" max="1" step="0.01" value="0">
+        </div>
+      </section>
+
+      <section class="tone-card card-meters" aria-label="Meters">
+        <h2>Meters</h2>
+        <div class="meters">
+          <div class="meter"><span>Mic in</span><meter id="meter-mic" min="0" max="1" value="0"></meter></div>
+          <div class="meter"><span>Inst in</span><meter id="meter-inst" min="0" max="1" value="0"></meter></div>
+          <div class="meter"><span>Gate</span><meter id="meter-gate" min="0" max="1" value="0"></meter></div>
+          <div class="meter"><span>Out</span><meter id="meter-out" min="0" max="1" value="0"></meter></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel presets" aria-label="Factory presets">
+      <h2>Factory presets</h2>
+      <label for="preset-search">Search</label>
+      <input id="preset-search" type="search" placeholder="Name, amp, or cab" autocomplete="off">
+      <label for="preset-list">Preset</label>
+      <select id="preset-list" size="8" aria-label="Factory preset"></select>
+      <div class="preset-nav">
+        <button type="button" id="preset-prev" class="secondary">Previous</button>
+        <button type="button" id="preset-next" class="secondary">Next</button>
+      </div>
+      <p id="preset-meta" class="preset-meta">Pick a preset.</p>
+    </section>
+    </div>
+
+    <details class="education">
+      <summary>Education: how the amp, the tuner, and the cues work</summary>
+      <div class="education-body">
     <section class="panel staff-lab" id="staff-lab" aria-label="Staff Lab">
       <div class="lab-head">
         <h2>Staff Lab</h2>
@@ -220,137 +349,6 @@
       </details>
     </section>
 
-    <div id="rig-panels">
-    <section class="panel presets" aria-label="Factory presets">
-      <h2>Factory presets</h2>
-      <p class="lede">128 tones from your POD Go backup. Loading one sets drive, tone, cabinet, delay, and wah on this amp.</p>
-      <label for="preset-search">Search</label>
-      <input id="preset-search" type="search" placeholder="Name, amp, or cab" autocomplete="off">
-      <label for="preset-list">Preset</label>
-      <select id="preset-list" size="8" aria-label="Factory preset"></select>
-      <div class="preset-nav">
-        <button type="button" id="preset-prev" class="secondary">Previous</button>
-        <button type="button" id="preset-next" class="secondary">Next</button>
-      </div>
-      <p id="preset-meta" class="preset-meta">Pick a preset.</p>
-      <p id="preset-chain" class="preset-chain"></p>
-      <div class="tone-grid">
-        <div class="control" data-param="bass">
-          <div class="control-head"><span>Bass</span><output id="out-bass">0.50</output></div>
-          <input type="range" id="bass" min="0" max="1" step="0.01" value="0.5">
-        </div>
-        <div class="control" data-param="mid">
-          <div class="control-head"><span>Mid</span><output id="out-mid">0.50</output></div>
-          <input type="range" id="mid" min="0" max="1" step="0.01" value="0.5">
-        </div>
-        <div class="control" data-param="treble">
-          <div class="control-head"><span>Treble</span><output id="out-treble">0.50</output></div>
-          <input type="range" id="treble" min="0" max="1" step="0.01" value="0.5">
-        </div>
-        <div class="control" data-param="presence">
-          <div class="control-head"><span>Presence</span><output id="out-presence">0.50</output></div>
-          <input type="range" id="presence" min="0" max="1" step="0.01" value="0.5">
-        </div>
-      </div>
-      <label for="ir">Cabinet IR</label>
-      <select id="ir" aria-label="Cabinet impulse response">
-        <option value="">Cab off</option>
-      </select>
-      <div class="control" data-param="ir_mix">
-        <div class="control-head"><span>Cab mix</span><output id="out-ir_mix">0.00</output></div>
-        <input type="range" id="ir_mix" min="0" max="1" step="0.01" value="0">
-      </div>
-    </section>
-
-    <section class="panel knobs">
-      <h2>Amp</h2>
-      <div class="control" data-param="drive">
-        <div class="control-head"><span>Drive</span><output id="out-drive">18</output></div>
-        <input type="range" id="drive" min="0" max="40" step="0.5" value="18">
-      </div>
-      <div class="control" data-param="delay_ms">
-        <div class="control-head"><span>Delay (ms)</span><output id="out-delay_ms">380</output></div>
-        <input type="range" id="delay_ms" min="50" max="800" step="1" value="380">
-      </div>
-      <div class="control" data-param="feedback">
-        <div class="control-head"><span>Feedback</span><output id="out-feedback">0.35</output></div>
-        <input type="range" id="feedback" min="0" max="0.9" step="0.01" value="0.35">
-      </div>
-      <div class="control" data-param="mix">
-        <div class="control-head"><span>Wet mix</span><output id="out-mix">0.30</output></div>
-        <input type="range" id="mix" min="0" max="1" step="0.01" value="0.30">
-      </div>
-      <div class="control" data-param="volume">
-        <div class="control-head"><span>Volume</span><output id="out-volume">0.35</output></div>
-        <input type="range" id="volume" min="0" max="4" step="0.05" value="0.35">
-      </div>
-      <div class="control" data-param="wah_freq">
-        <div class="control-head"><span>Wah freq (Hz)</span><output id="out-wah_freq">900</output></div>
-        <input type="range" id="wah_freq" min="250" max="2200" step="5" value="900">
-      </div>
-      <div class="control" data-param="wah_q">
-        <div class="control-head"><span>Wah Q</span><output id="out-wah_q">5.00</output></div>
-        <input type="range" id="wah_q" min="0.5" max="12" step="0.1" value="5">
-      </div>
-      <div class="control" data-param="wah_mix">
-        <div class="control-head"><span>Wah mix</span><output id="out-wah_mix">0.00</output></div>
-        <input type="range" id="wah_mix" min="0" max="1" step="0.01" value="0">
-      </div>
-      <div class="control" data-param="autowah">
-        <div class="control-head"><span>Wah Wah</span><output id="out-autowah">0.00</output></div>
-        <button type="button" class="octave-down-btn" id="autowah-btn" aria-pressed="false">
-          <span class="octave-down-dot" aria-hidden="true"></span>
-          <span class="autowah-btn-text">Wah Wah: OFF</span>
-        </button>
-        <input type="range" id="autowah" min="0" max="1" step="1" value="0" hidden>
-      </div>
-      <div class="control" data-param="aw_sens">
-        <div class="control-head"><span>Wah Wah sensitivity</span><output id="out-aw_sens">0.60</output></div>
-        <input type="range" id="aw_sens" min="0" max="1" step="0.01" value="0.6">
-      </div>
-      <div class="control" data-param="aw_range">
-        <div class="control-head"><span>Wah Wah range</span><output id="out-aw_range">0.70</output></div>
-        <input type="range" id="aw_range" min="0" max="1" step="0.01" value="0.7">
-      </div>
-      <div class="control" data-param="aw_q">
-        <div class="control-head"><span>Wah Wah Q</span><output id="out-aw_q">5.00</output></div>
-        <input type="range" id="aw_q" min="2" max="10" step="0.1" value="5">
-      </div>
-      <div class="control" data-param="aw_mix">
-        <div class="control-head"><span>Wah Wah mix</span><output id="out-aw_mix">0.80</output></div>
-        <input type="range" id="aw_mix" min="0" max="1" step="0.01" value="0.8">
-      </div>
-      <div class="control" data-param="octave_down">
-        <div class="control-head"><span>Down-Octave (Bass Mode)</span><output id="out-octave_down">0.00</output></div>
-        <input type="range" id="octave_down" min="0" max="1" step="0.01" value="0">
-      </div>
-      <div class="actions" style="margin-top: 8px; margin-bottom: 4px;">
-        <button type="button" id="octave-down-btn" class="octave-down-btn" aria-pressed="false">
-          <span class="octave-down-dot" aria-hidden="true"></span>
-          <span class="octave-btn-text">Down-Octave: OFF (Guitar Pitch)</span>
-        </button>
-      </div>
-
-      <div class="meters">
-        <div class="meter"><span>Mic in</span><meter id="meter-mic" min="0" max="1" value="0"></meter></div>
-        <div class="meter"><span>Inst in</span><meter id="meter-inst" min="0" max="1" value="0"></meter></div>
-        <div class="meter"><span>Gate</span><meter id="meter-gate" min="0" max="1" value="0"></meter></div>
-        <div class="meter"><span>Out</span><meter id="meter-out" min="0" max="1" value="0"></meter></div>
-      </div>
-      <p class="level-note">Out is after a −6 dB ceiling so the browser backing track has room on the same headset. Input clip means the Scarlett is already at full scale. Underruns, overruns, and xruns on the status line are the guitar handoff between the Solo and the headset.</p>
-
-      <div class="actions">
-        <button type="button" id="start">Start amp</button>
-        <button type="button" id="stop" class="secondary" disabled>Stop</button>
-        <label class="block-size" for="blocksize">Block size
-          <select id="blocksize" aria-label="Audio block size">
-            <option value="256">256 · lower latency</option>
-            <option value="512" selected>512 · fewer xruns</option>
-          </select>
-        </label>
-      </div>
-      <p id="error" class="error" hidden></p>
-    </section>
 
     <section class="panel xy-pad-panel" aria-label="X-Y MIDI touchpad">
       <div class="xy-pad-header">
@@ -409,11 +407,43 @@
       <input id="music-source" type="text" placeholder="PipeWire monitor for channel 2">
     </details>
 
+
+        <p id="preset-chain" class="preset-chain"></p>
+        <p class="level-note">Out is after a −6 dB ceiling so the browser backing track has room on the same headset. Input clip means the Scarlett is already at full scale. Underruns, overruns, and xruns on the status line are the guitar handoff between the Solo and the headset.</p>
     <p class="note">
       Input auto-detect prefers Focusrite Scarlett Solo on ALSA (USB 1235:8211). Playback follows the system default PipeWire sink, so a plugged-in Logitech headset that is the default gets the guitar. If that sink is missing, playback falls back to Scarlett, then any other real output. Sliders update live while the amp runs.
       OBS can capture <code>processed_guitar.monitor</code> when PipeWire is available.
     </p>
-    </div>
+      <div class="gesture-table-wrap">
+        <table class="gesture-map">
+          <thead>
+            <tr><th>Play</th><th>Text cue</th><th>Guitar tab</th></tr>
+          </thead>
+          <tbody id="gesture-map-body">
+            <tr data-cue="status update"><td>E A D</td><td>status update</td><td>e|--0--5--10--|</td></tr>
+            <tr data-cue="next chapter"><td>G B E</td><td>next chapter</td><td>e|--3--7--12--|</td></tr>
+            <tr data-cue="next field guide promo draft"><td>A C E</td><td>next field guide promo draft</td><td>e|--5--8--12--|</td></tr>
+            <tr data-cue="quick security check"><td>E G B</td><td>quick security check</td><td>e|--0--3--7---|</td></tr>
+            <tr data-cue="election forecast summary"><td>D F# A</td><td>election forecast summary</td><td>D|--0--4--7---|</td></tr>
+            <tr data-cue="keep going"><td>C E G</td><td>keep going</td><td>e|--8--12--15-|</td></tr>
+            <tr data-cue="next"><td>G B D</td><td>next</td><td>e|--3--7--10--|</td></tr>
+            <tr data-cue="show me"><td>A C# E</td><td>show me</td><td>e|--5--9--12--|</td></tr>
+            <tr data-cue="fix it"><td>E G# B</td><td>fix it</td><td>e|--0--4--7---|</td></tr>
+            <tr data-cue="render"><td>D F A</td><td>render</td><td>D|--0--3--7---|</td></tr>
+            <tr data-cue="pause"><td>B D F#</td><td>pause</td><td>e|--7--10--14-|</td></tr>
+            <tr data-cue="status update"><td>Hold E2 ~1.5s</td><td>status update</td><td>E|--0--|</td></tr>
+            <tr data-cue="next chapter"><td>Hold A2 ~1.5s</td><td>next chapter</td><td>A|--0--|</td></tr>
+            <tr data-cue="start recording"><td>Hold D3 ~1.5s</td><td>start recording</td><td>D|--0--|</td></tr>
+            <tr data-cue="next field guide promo draft"><td>Hold G3 ~1.5s</td><td>next field guide promo draft</td><td>G|--0--|</td></tr>
+            <tr data-cue="quick security check"><td>Hold B3 ~1.5s</td><td>quick security check</td><td>B|--0--|</td></tr>
+            <tr data-cue="election forecast summary"><td>Hold E4 ~1.5s</td><td>election forecast summary</td><td>e|--0--|</td></tr>
+            <tr data-cue="yes"><td>E picked 3 times</td><td>yes</td><td>e|--0--0--0--|</td></tr>
+            <tr data-cue="no"><td>B picked 3 times</td><td>no</td><td>B|--0--0--0--|</td></tr>
+          </tbody>
+        </table>
+      </div>
+      </div>
+    </details>
 
     <section id="practice-panel" class="panel practice" hidden aria-label="Practice">
       <h2>Practice</h2>
@@ -663,7 +693,7 @@
   </main>
   <script src="static/practice-theory.js?v=theme4"></script>
   <script src="static/staff-core.js?v=theme4"></script>
-  <script src="static/app.js?v=gestures1"></script>
+  <script src="static/app.js?v=play1"></script>
   <script src="static/staff-lab.js?v=theme4"></script>
   <script src="static/practice.js?v=theme4"></script>
   <script src="static/song-midi.js?v=theme4"></script>
