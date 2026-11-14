@@ -178,6 +178,26 @@
   list-style: none;
   padding: 0;
   margin: 8px 0 0;
+  align-items: center;
+}
+
+.bars .bar-section {
+  flex: 0 0 100%;
+  margin: 10px 0 2px;
+  list-style: none;
+}
+
+.bar-section-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .bars button {

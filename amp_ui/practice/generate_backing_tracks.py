@@ -382,13 +382,21 @@ def _finish_mono(mix: np.ndarray, sr: int, fade_in: float, fade_out: float) -> n
 
 def _render_house(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
     progression = list(track["progression"])
-    bar_samples, beat, total = _timeline(float(track["bpm"]), len(progression), sr)
+    bars = len(progression)
+    chorus = 8 if bars >= 16 else bars
+    bar_samples, beat, total = _timeline(float(track["bpm"]), bars, sr)
     mix = np.zeros(total)
+    crash = _noise_hit(sr, rng, 0.3, 5.0)
     kick = _kick_lo(sr, rng)
     hat = _noise_hit(sr, rng, 0.035, 90.0)
     open_hat = _noise_hit(sr, rng, 0.11, 18.0)
     clap = _clap_lo(sr, rng)
     for bar, symbol in enumerate(progression):
+        if bar == 0 or bar == chorus:
+            place_mono(mix, crash, _at(bar, 0, bar_samples, beat), 0.55)
+        if bar == chorus - 1:
+            riser = _noise_hit(sr, rng, bar_samples / sr, 3.0)
+            place_mono(mix, riser, _at(bar, 0, bar_samples, beat), 0.12)
         for step in range(4):
             place_mono(mix, kick, _at(bar, step, bar_samples, beat), 0.95)
             place_mono(mix, open_hat, _at(bar, step + 0.5, bar_samples, beat), 0.2)
@@ -585,8 +593,10 @@ def render_track(track: dict) -> np.ndarray:
     progression = list(track["progression"])
     bars = len(progression)
     feel = str(track.get("feel") or "pop")
-    if feel not in ("shuffle", "rock", "pop", "funk"):
+    if feel not in ("shuffle", "rock", "pop", "funk", "straight"):
         raise ValueError(f"{track.get('id')}: unknown feel {feel!r}")
+    if feel == "straight":
+        feel = "pop"
     bar_samples = int(round(4.0 * 60.0 / bpm * SR))
     beat_samples = bar_samples / 4.0
     mix = np.zeros((bar_samples * bars, 2), dtype=np.float64)
@@ -633,29 +643,33 @@ def load_catalog(path: Path = CATALOG) -> dict:
 
 
 def main() -> None:
+    import moog_render
+
     catalog = load_catalog()
     for track in catalog["tracks"]:
         feel = str(track.get("feel") or "pop")
         dest = AUDIO_DIR / Path(track["file"]).name
+        ext = dest.suffix.lower()
+        if ext not in (".wav",):
+            continue
         if feel in _STYLED:
             mix = _STYLED[feel](track, SR_LO, np.random.default_rng(_seed(str(track["id"]))))
             sr = SR_LO
+        elif feel in moog_render.STEREO_FEELS:
+            mix = moog_render.synthesize_stereo(track)
+            sr = SR
         else:
             mix = render_track(track)
             sr = SR
-            payload = encode_wav(mix, sr)
-            if dest.exists() and dest.read_bytes() == payload:
-                print(f"{track['id']}: unchanged")
-                continue
-            dest.write_bytes(payload)
-            seconds = len(mix) / sr
-            peak = float(np.max(np.abs(mix)))
-            print(f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.2f}")
+        payload = encode_wav(mix, sr)
+        if dest.exists() and dest.read_bytes() == payload:
+            print(f"{track['id']}: unchanged")
             continue
-        write_wav(dest, mix, sr)
+        dest.write_bytes(payload)
         seconds = len(mix) / sr
         peak = float(np.max(np.abs(mix)))
-        print(f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.2f}  {sr} Hz mono")
+        ch = "mono" if mix.ndim == 1 else "stereo"
+        print(f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.2f}  {sr} Hz {ch}")
 
 
 if __name__ == "__main__":

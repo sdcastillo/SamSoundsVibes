@@ -727,15 +727,40 @@
     }
   }
 
+  function sectionAtBar(barIndex) {
+    var sections = state.track && state.track.sections;
+    if (!sections || !sections.length) return "";
+    var i;
+    for (i = 0; i < sections.length; i += 1) {
+      var sec = sections[i];
+      if (barIndex >= sec.start && barIndex < sec.end) return sec.name;
+    }
+    return "";
+  }
+
   function renderBars() {
     var list = $("practice-bars");
     list.textContent = "";
+    var lastSection = "";
     progression().forEach(function (chord, index) {
+      var section = sectionAtBar(index);
+      if (section && section !== lastSection) {
+        var pill = document.createElement("li");
+        pill.className = "bar-section";
+        pill.setAttribute("data-section", section);
+        var label = document.createElement("span");
+        label.className = "bar-section-pill";
+        label.textContent = section;
+        pill.appendChild(label);
+        list.appendChild(pill);
+        lastSection = section;
+      }
       var item = document.createElement("li");
       var button = document.createElement("button");
       button.type = "button";
       button.textContent = chord;
       button.dataset.index = String(index);
+      if (section) button.dataset.section = section;
       button.addEventListener("click", function () {
         var timed = timedChords();
         if (timed) {
