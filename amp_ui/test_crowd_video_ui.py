@@ -32,6 +32,7 @@ def test_crowd_top_record_video_button_and_anchor():
     assert 'id="video-take"' in html
     assert "chess9" in html
     assert "video_take.js?v=9" in html
+    assert "Add to Home Screen" in html
 
 
 def test_crowd_top_button_wires_to_card_record():

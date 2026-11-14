@@ -35,8 +35,8 @@ def _env_port():
 
 
 try:
-    from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-    from fastapi.responses import FileResponse, JSONResponse
+    from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+    from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
     from fastapi.staticfiles import StaticFiles
     import uvicorn
 except ImportError as error:
@@ -1003,6 +1003,26 @@ def api_takes_file(filename: str):
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+def _crowd_redirect_target(request: Request, *, fragment: str = "") -> str:
+    query = request.url.query
+    path = "/crowd"
+    if query:
+        path = f"{path}?{query}"
+    if fragment:
+        path = f"{path}{fragment}"
+    return path
+
+
+@app.get("/c")
+def crowd_short(request: Request):
+    return RedirectResponse(url=_crowd_redirect_target(request), status_code=307)
+
+
+@app.get("/v")
+def crowd_video_short(request: Request):
+    return RedirectResponse(url=_crowd_redirect_target(request, fragment="#video-take"), status_code=307)
 
 
 @app.get("/crowd")
