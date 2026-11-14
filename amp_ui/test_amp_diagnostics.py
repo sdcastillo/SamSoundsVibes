@@ -94,3 +94,6 @@ def test_preset_217_render_within_generous_budget():
         times.append((time.perf_counter() - t0) * 1000.0)
     mean_ms = sum(times) / len(times)
     assert mean_ms < budget_ms * 0.5, f"mean render {mean_ms:.2f}ms vs budget {budget_ms:.2f}ms"
+    times.sort()
+    p99 = times[int(0.99 * (len(times) - 1))]
+    assert p99 < budget_ms, f"p99 render {p99:.2f}ms vs budget {budget_ms:.2f}ms"

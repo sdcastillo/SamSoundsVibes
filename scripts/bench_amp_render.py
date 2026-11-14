@@ -110,6 +110,9 @@ def bench_preset(slot: int, blocksize: int, blocks: int, warmup: int, rate: int 
 
     budget_ms = blocksize / rate * 1000.0
     times_ms.sort()
+    def pct(p):
+        return times_ms[int(p * (len(times_ms) - 1))]
+
     return {
         "slot": slot,
         "name": preset["name"],
@@ -117,8 +120,8 @@ def bench_preset(slot: int, blocksize: int, blocks: int, warmup: int, rate: int 
         "budget_ms": round(budget_ms, 3),
         "mean_ms": round(statistics.mean(times_ms), 4),
         "p50_ms": round(statistics.median(times_ms), 4),
-        "p95_ms": round(times_ms[int(0.95 * (len(times_ms) - 1))], 4),
-        "p99_ms": round(times_ms[int(0.99 * (len(times_ms) - 1))], 4),
+        "p95_ms": round(pct(0.95), 4),
+        "p99_ms": round(pct(0.99), 4),
         "max_ms": round(max(times_ms), 4),
         "over_budget_pct": round(100.0 * sum(1 for t in times_ms if t > budget_ms) / len(times_ms), 2),
     }
@@ -142,7 +145,7 @@ def main():
     for row in results:
         print(
             f"slot {row['slot']:3d} {row['name'][:32]:32s}  "
-            f"mean={row['mean_ms']:.2f}ms p95={row['p95_ms']:.2f}ms max={row['max_ms']:.2f}ms  "
+            f"mean={row['mean_ms']:.2f}ms p95={row['p95_ms']:.2f}ms p99={row['p99_ms']:.2f}ms max={row['max_ms']:.2f}ms  "
             f"budget={row['budget_ms']:.2f}ms over={row['over_budget_pct']:.1f}%"
         )
 

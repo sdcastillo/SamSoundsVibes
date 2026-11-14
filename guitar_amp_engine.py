@@ -5,6 +5,7 @@ try:
     import fcntl
 except ImportError:
     fcntl = None
+import gc
 import io
 import os
 import queue
@@ -16,6 +17,19 @@ import wave
 
 import numpy as np
 import sounddevice as sd
+
+try:
+    from numba import njit
+
+    _NUMBA = True
+except ImportError:
+    _NUMBA = False
+
+    def njit(*args, **kwargs):
+        def wrap(fn):
+            return fn
+
+        return wrap
 
 SCALES = {
     "major_pentatonic": [0, 2, 4, 7, 9],
@@ -922,6 +936,24 @@ INPUT_CLIP_LEVEL = np.float32(0.98)
 PW_PLAYBACK_LATENCY = "21ms"
 JITTER_TARGET_MS = 21.0
 JITTER_MAX_MS = 85.0
+JITTER_BLOCKS_TARGET = 2.75
+
+
+def _pw_playback_latency_ms():
+    text = str(PW_PLAYBACK_LATENCY).strip().lower()
+    if text.endswith("ms"):
+        try:
+            return float(text[:-2].strip())
+        except ValueError:
+            pass
+    return 21.0
+
+
+def jitter_target_ms(blocksize, rate):
+    """Cushion of a few blocks so ~40 ms spikes do not underrun pw-cat."""
+    rate = max(1, int(rate))
+    blocksize = max(1, int(blocksize))
+    return 1000.0 * float(blocksize) * float(JITTER_BLOCKS_TARGET) / float(rate)
 
 
 def _lowpass_kernel(factor, taps):
@@ -1064,18 +1096,20 @@ def _widen_playback_pipe(fd, frame_bytes):
 
 
 class JitterBuffer:
-    """Sample FIFO between the Scarlett clock and the headset clock.
+    """Sample FIFO between the capture clock and the PipeWire playback clock.
 
-    Playback starts once the buffer reaches the target fill. After that, each
-    pull walks the fill back toward the target by one sample when the clocks
-    drift. An empty pull fades out instead of returning zeros.
+    Playback starts once fill reaches target (~2.75 blocks). After that, drift
+    is corrected by resampling each pull with a proportional ratio (±0.2%) so
+    correction is spread across samples instead of dropping whole blocks.
     """
 
-    def __init__(self, rate, channels=2, target_ms=JITTER_TARGET_MS, max_ms=JITTER_MAX_MS):
+    def __init__(self, rate, channels=2, target_ms=JITTER_TARGET_MS, max_ms=JITTER_MAX_MS, blocksize=0):
         self.rate = max(1, int(rate))
         self.channels = int(channels)
+        if blocksize > 0:
+            target_ms = jitter_target_ms(blocksize, self.rate)
         self.target = max(1, int(round(self.rate * float(target_ms) / 1000.0)))
-        raw_cap = max(self.target * 3, int(round(self.rate * float(max_ms) / 1000.0)))
+        raw_cap = max(self.target * 4, int(round(self.rate * float(max_ms) / 1000.0)))
         capacity = 1
         while capacity < raw_cap:
             capacity *= 2
@@ -1089,9 +1123,17 @@ class JitterBuffer:
         self.overruns = 0
         self.drift_adds = 0
         self.drift_drops = 0
+        self.drift_samples_trimmed = 0
+        self.drift_samples_stretched = 0
         self.last = np.zeros(self.channels, dtype=np.float32)
         self.primed = False
         self._need_resume = False
+
+    def retarget_for_blocksize(self, blocksize):
+        blocksize = max(1, int(blocksize))
+        target = max(1, int(round(self.rate * jitter_target_ms(blocksize, self.rate) / 1000.0)))
+        with self.lock:
+            self.target = target
 
     def snapshot(self):
         with self.lock:
@@ -1102,6 +1144,8 @@ class JitterBuffer:
                 "overruns": self.overruns,
                 "drift_adds": self.drift_adds,
                 "drift_drops": self.drift_drops,
+                "drift_samples_trimmed": self.drift_samples_trimmed,
+                "drift_samples_stretched": self.drift_samples_stretched,
                 "fill": fill,
                 "target": target,
                 "fill_ms": 1000.0 * fill / float(self.rate),
@@ -1175,19 +1219,18 @@ class JitterBuffer:
         with self.lock:
             if not self.primed:
                 return np.zeros((count, self.channels), dtype=np.float32), "wait"
-            slack = max(count // 2, 32)
-            take = count
+            fill = self.fill
+            error = (fill - self.target) / float(max(1, self.target))
+            ratio = 1.0 + float(np.clip(error * 0.10, -0.002, 0.002))
+            src_n = int(round(count * ratio))
+            src_n = max(1, min(src_n, fill))
             mode = "ok"
-            if self.fill > self.target + slack and self.fill >= count + 1:
-                take = count + 1
-                self.drift_drops += 1
-                mode = "drop"
-            elif self.fill + slack < self.target and count > 1 and self.fill >= count:
-                take = count - 1
-                self.drift_adds += 1
-                mode = "add"
-            if self.fill < take:
-                have = self.fill
+            if ratio > 1.0005:
+                mode = "trim"
+            elif ratio < 0.9995:
+                mode = "stretch"
+            if fill < count:
+                have = fill
                 got = self._read_unlocked(have) if have else np.zeros((0, self.channels), dtype=np.float32)
                 self.underruns += 1
                 played = _conceal_underrun(got, count, self.last)
@@ -1195,10 +1238,17 @@ class JitterBuffer:
                     self.last = played[-1].copy()
                 self._need_resume = True
                 return played, "underrun"
-            got = self._read_unlocked(take)
+            got = self._read_unlocked(src_n)
+            adjust = src_n - count
+            if adjust > 0:
+                self.drift_samples_trimmed += adjust
+                self.drift_drops += 1
+            elif adjust < 0:
+                self.drift_samples_stretched += -adjust
+                self.drift_adds += 1
             resume = self._need_resume
             anchor = self.last.copy()
-        if mode in ("drop", "add"):
+        if src_n != count:
             got = _resample_rows(got, count)
         if resume:
             got = _fade_in(got, anchor)
@@ -1207,6 +1257,118 @@ class JitterBuffer:
                 self.last = got[-1].copy()
                 self._need_resume = False
         return got, mode
+
+
+@njit(cache=True)
+def _laser_hold_core(
+    source,
+    out,
+    loop,
+    length,
+    pos,
+    lp_state,
+    lp_a,
+    comb_bufs,
+    comb_idx,
+    comb_lp,
+    comb_fb,
+    comb_damp,
+    ap_x,
+    ap_y,
+    ap_idx,
+    ap_g,
+    wet_gain,
+    gain,
+    infade_left,
+    infade_total,
+    release_left,
+    release_total,
+    release,
+):
+    n = source.shape[0]
+    for i in range(n):
+        held = loop[pos]
+        pos += 1
+        if pos >= length:
+            pos = 0
+        lp_state = lp_state + lp_a * (held - lp_state)
+        held = lp_state
+        comb_sum = 0.0
+        for c in range(4):
+            cbuf = comb_bufs[c]
+            ci = comb_idx[c]
+            delayed = cbuf[ci]
+            lp = comb_lp[c] + comb_damp * (delayed - comb_lp[c])
+            comb_lp[c] = lp
+            cbuf[ci] = held + comb_fb * lp
+            ci += 1
+            if ci >= cbuf.shape[0]:
+                ci = 0
+            comb_idx[c] = ci
+            comb_sum = comb_sum + delayed
+        wet = comb_sum * 0.25
+        for a in range(2):
+            xbuf = ap_x[a]
+            ybuf = ap_y[a]
+            ai = ap_idx[a]
+            wet_out = -ap_g * wet + xbuf[ai] + ap_g * ybuf[ai]
+            xbuf[ai] = wet
+            ybuf[ai] = wet_out
+            ai += 1
+            if ai >= xbuf.shape[0]:
+                ai = 0
+            ap_idx[a] = ai
+            wet = wet_out
+        sample = held + wet_gain * wet
+        if release:
+            if release_left > 0:
+                done = 1.0 - float(release_left) / float(release_total)
+                gain = 0.5 * (1.0 + np.cos(np.pi * done))
+                release_left -= 1
+            else:
+                gain = 0.0
+            out[i] = (1.0 - gain) * source[i] + gain * sample
+        elif infade_left > 0:
+            done = 1.0 - float(infade_left) / float(infade_total)
+            w = done * done * (3.0 - 2.0 * done)
+            infade_left -= 1
+            out[i] = (1.0 - w) * source[i] + w * sample * gain
+        else:
+            if gain < 1.0:
+                gain = min(1.0, gain + 1.0 / float(infade_total))
+            out[i] = sample * gain
+    return pos, lp_state, gain, infade_left, release_left, comb_idx, comb_lp, ap_idx
+
+
+def _pulse_duplex_device_index():
+    """PortAudio device that can capture and play through PipeWire/Pulse."""
+    for dev_index, _dev_info in _linux_pw_input_device_candidates():
+        info = sd.query_devices(dev_index)
+        if int(info.get("max_input_channels") or 0) >= 1 and int(info.get("max_output_channels") or 0) >= 1:
+            return dev_index
+    return None
+
+
+def _try_open_pulse_duplex_stream(device, in_ch, out_ch, rate, blocksize, callback):
+    last_error = None
+    for latency in _PORTAUDIO_LATENCY_ATTEMPTS:
+        try:
+            kwargs = {
+                "device": device,
+                "samplerate": rate,
+                "blocksize": blocksize,
+                "dtype": "float32",
+                "channels": (in_ch, out_ch),
+                "callback": callback,
+            }
+            kwargs.update(_latency_attempt_kwargs(latency))
+            stream = sd.Stream(**kwargs)
+            lat = _stream_latency_seconds(stream, "input")
+            out_lat = _stream_latency_seconds(stream, "output")
+            return stream, lat, out_lat
+        except Exception as error:
+            last_error = error
+    raise last_error if last_error else RuntimeError("Could not open duplex Pulse stream.")
 
 
 class FastAmp:
@@ -1454,10 +1616,13 @@ class FastAmp:
             "obs_overruns": 0,
             "drift_adds": 0,
             "drift_drops": 0,
+            "drift_samples_trimmed": 0,
+            "drift_samples_stretched": 0,
             "jitter_ms": 0.0,
             "jitter": 0.0,
             "pre": 0.0,
         }
+        self._duplex_mode = False
         self.pre_peak = 0.0
         self.cab_peak = 0.0
         self._tune_len = 16384
@@ -2106,12 +2271,7 @@ class FastAmp:
         self._laser_comb_lp = [np.float32(0.0)] * 4
 
     def _laser_held_block(self, source, release=False):
-        """Held loop plus its artificial reverb, one sample at a time.
-
-        In hold mode a fresh freeze crossfades in from the dry input over
-        ~15 ms; in release mode the held tone and its reverb tail crossfade
-        back to dry over ~250 ms and then the state resets to capture.
-        """
+        """Held loop plus Schroeder reverb (numba-accelerated hot loop)."""
         buf = self._crowd_sus_buf
         length = int(self._crowd_sus_len)
         out = np.empty_like(source)
@@ -2124,73 +2284,59 @@ class FastAmp:
         release_left = int(self._laser_release_left)
         release_total = max(1, int(self._laser_release_total))
         comb_bufs = self._laser_comb_bufs
-        comb_idx = self._laser_comb_idx
-        comb_lp = self._laser_comb_lp
+        comb_idx = np.array(self._laser_comb_idx, dtype=np.int64)
+        comb_lp = np.array(self._laser_comb_lp, dtype=np.float32)
         comb_fb = float(self._laser_comb_fb)
         comb_damp = float(self._laser_comb_damp)
         ap_x = self._laser_ap_x
         ap_y = self._laser_ap_y
-        ap_idx = self._laser_ap_idx
+        ap_idx = np.array(self._laser_ap_idx, dtype=np.int64)
         ap_g = float(self._laser_ap_g)
         wet_gain = float(self._laser_wet)
         lp_a = float(self._laser_lp_a)
         lp_state = float(self._laser_lp)
-        for i in range(source.shape[0]):
-            held = float(buf[pos])
-            pos += 1
-            if pos >= length:
-                pos = 0
-            lp_state = lp_state + lp_a * (held - lp_state)
-            held = lp_state
-            comb_sum = 0.0
-            for c in range(4):
-                cbuf = comb_bufs[c]
-                ci = comb_idx[c]
-                delayed = float(cbuf[ci])
-                lp = float(comb_lp[c]) + comb_damp * (delayed - float(comb_lp[c]))
-                comb_lp[c] = np.float32(lp)
-                cbuf[ci] = np.float32(held + comb_fb * lp)
-                ci += 1
-                if ci >= cbuf.shape[0]:
-                    ci = 0
-                comb_idx[c] = ci
-                comb_sum += delayed
-            wet = comb_sum * 0.25
-            for a in range(2):
-                xbuf = ap_x[a]
-                ybuf = ap_y[a]
-                ai = ap_idx[a]
-                wet_out = -ap_g * wet + float(xbuf[ai]) + ap_g * float(ybuf[ai])
-                xbuf[ai] = np.float32(wet)
-                ybuf[ai] = np.float32(wet_out)
-                ai += 1
-                if ai >= xbuf.shape[0]:
-                    ai = 0
-                ap_idx[a] = ai
-                wet = wet_out
-            sample = held + wet_gain * wet
-            if release:
-                if release_left > 0:
-                    done = 1.0 - float(release_left) / float(release_total)
-                    gain = 0.5 * (1.0 + float(np.cos(np.pi * done)))
-                    release_left -= 1
-                else:
-                    gain = 0.0
-                out[i] = np.float32((1.0 - gain) * float(source[i]) + gain * sample)
-            elif infade_left > 0:
-                done = 1.0 - float(infade_left) / float(infade_total)
-                w = done * done * (3.0 - 2.0 * done)
-                infade_left -= 1
-                out[i] = np.float32((1.0 - w) * float(source[i]) + w * sample * gain)
-            else:
-                if gain < 1.0:
-                    gain = min(1.0, gain + 1.0 / float(infade_total))
-                out[i] = np.float32(sample * gain)
-        self._crowd_sus_pos = pos
+        (
+            pos,
+            lp_state,
+            gain,
+            infade_left,
+            release_left,
+            comb_idx,
+            comb_lp,
+            ap_idx,
+        ) = _laser_hold_core(
+            source,
+            out,
+            buf,
+            length,
+            pos,
+            lp_state,
+            lp_a,
+            comb_bufs,
+            comb_idx,
+            comb_lp,
+            comb_fb,
+            comb_damp,
+            ap_x,
+            ap_y,
+            ap_idx,
+            ap_g,
+            wet_gain,
+            gain,
+            infade_left,
+            infade_total,
+            release_left,
+            release_total,
+            release,
+        )
+        self._crowd_sus_pos = int(pos)
         self._laser_lp = _ftz(np.float32(lp_state))
         self._laser_gain = _ftz(np.float32(gain))
-        self._laser_infade_left = infade_left
-        self._laser_release_left = release_left
+        self._laser_infade_left = int(infade_left)
+        self._laser_release_left = int(release_left)
+        self._laser_comb_idx = [int(x) for x in comb_idx]
+        self._laser_comb_lp = [_ftz(np.float32(x)) for x in comb_lp]
+        self._laser_ap_idx = [int(x) for x in ap_idx]
         if release and release_left <= 0:
             self._laser_state = "capture"
             self._crowd_sus_looping = False
@@ -2815,8 +2961,16 @@ class FastAmp:
         self.meters["obs_overruns"] = obs["overruns"]
         self.meters["drift_adds"] = play["drift_adds"] + obs["drift_adds"]
         self.meters["drift_drops"] = play["drift_drops"] + obs["drift_drops"]
+        self.meters["drift_samples_trimmed"] = play.get("drift_samples_trimmed", 0) + obs.get(
+            "drift_samples_trimmed", 0
+        )
+        self.meters["drift_samples_stretched"] = play.get("drift_samples_stretched", 0) + obs.get(
+            "drift_samples_stretched", 0
+        )
         self.meters["jitter_ms"] = play["fill_ms"]
         self.meters["jitter"] = play["fill_ratio"]
+        if not self._duplex_mode:
+            self.output_latency_ms = round(_pw_playback_latency_ms() + float(play["fill_ms"]), 3)
         self.meters["xruns"] = self.xruns
 
     def _note_output_peak(self, block):
@@ -2908,10 +3062,7 @@ class FastAmp:
         self.meters["out"] = max(float(self.meters["out"]) * 0.85, out_peak)
         return ears
 
-    def input_callback(self, indata, frames, time_info, status):
-        if status:
-            self.xruns += 1
-            self.meters["xruns"] = self.xruns
+    def _run_render_block(self, indata, frames):
         budget_s = float(frames) / float(self.rate) if self.rate else 0.0
         t0 = time.perf_counter()
         try:
@@ -2932,6 +3083,13 @@ class FastAmp:
                 self._cb_max_s = elapsed
             if budget_s > 0.0 and elapsed > budget_s:
                 self._cb_overruns += 1
+        return result
+
+    def input_callback(self, indata, frames, time_info, status):
+        if status:
+            self.xruns += 1
+            self.meters["xruns"] = self.xruns
+        result = self._run_render_block(indata, frames)
         dropped = self.pending.push(result)
         if dropped and self.pending.overruns <= 3:
             print(
@@ -2939,6 +3097,19 @@ class FastAmp:
                 flush=True,
             )
         self._sync_handoff_meters()
+
+    def duplex_callback(self, indata, outdata, frames, time_info, status):
+        if status:
+            self.xruns += 1
+            self.meters["xruns"] = self.xruns
+        ears = self._run_render_block(indata, frames)
+        self.publish_obs(ears)
+        block = self.headset_block(ears)
+        count = min(int(frames), int(block.shape[0]), int(outdata.shape[0]))
+        if count:
+            outdata[:count, : block.shape[1]] = block[:count]
+        if count < outdata.shape[0]:
+            outdata[count:] = 0.0
 
     def as_ears(self, result, blocksize):
         if result.ndim == 1:
@@ -3757,6 +3928,14 @@ class AmpSession:
         )
         amp.blocksize = blocksize
         amp.samplerate = rate
+        amp.pending.retarget_for_blocksize(blocksize)
+        amp.obs_pending.retarget_for_blocksize(blocksize)
+        use_duplex = (
+            not _is_windows()
+            and pw_sink
+            and not config.get("music_source")
+            and _pulse_duplex_device_index() is not None
+        )
         stored = {
             "device": dev_meta["device"],
             "auto_detected": dev_meta["auto_detected"],
@@ -3779,9 +3958,63 @@ class AmpSession:
             or dev_meta.get("device")
         )
 
-        def run_input():
+        def run_capture():
             nonlocal amp
+            gc_was = gc.isenabled()
             try:
+                gc.disable()
+                if use_duplex:
+                    try:
+                        sink = resolve_pipewire_sink(pw_sink)
+                        if sink:
+                            os.environ["PULSE_SINK"] = sink
+                            print(f"Pulse playback sink: {sink}", flush=True)
+                        pw_src = resolve_pulse_guitar_source(input_query)
+                        if pw_src:
+                            os.environ["PULSE_SOURCE"] = pw_src
+                            print(f"Pulse capture source: {pw_src}", flush=True)
+                        dev = _pulse_duplex_device_index()
+                        dev_info = sd.query_devices(dev)
+                        in_ch = min(input_channels, int(dev_info.get("max_input_channels") or 2))
+                        out_ch = min(output_channels, int(dev_info.get("max_output_channels") or 2))
+                        stream, lat_in, lat_out = _try_open_pulse_duplex_stream(
+                            dev,
+                            in_ch,
+                            out_ch,
+                            rate,
+                            blocksize,
+                            amp.duplex_callback,
+                        )
+                        amp._duplex_mode = True
+                        with stream:
+                            if lat_in is not None:
+                                amp.input_latency_ms = round(float(lat_in) * 1000.0, 3)
+                            if lat_out is not None:
+                                amp.output_latency_ms = round(float(lat_out) * 1000.0, 3)
+                            fill_ms = 1000.0 * blocksize / float(rate)
+                            amp.output_latency_ms = round(
+                                float(amp.output_latency_ms or 0.0) + fill_ms * 0.5, 3
+                            )
+                            label = f"Pulse duplex in/out ({in_ch}/{out_ch} ch)"
+                            with self._lock:
+                                self.config["input_name"] = label
+                                stored["input_name"] = label
+                                self._audio_io["input_latency_ms"] = amp.input_latency_ms
+                                self._audio_io["output_latency_ms"] = amp.output_latency_ms
+                            print(
+                                f"Duplex Pulse I/O: in={amp.input_latency_ms} ms out≈{amp.output_latency_ms} ms",
+                                flush=True,
+                            )
+                            input_ready.set()
+                            while amp.running:
+                                time.sleep(0.2)
+                        return
+                    except Exception as error:
+                        amp._duplex_mode = False
+                        print(
+                            f"Duplex Pulse failed ({error}); using split capture + PipeWire playback.",
+                            flush=True,
+                        )
                 if _is_windows():
                     stream, input_label, lat_s = _open_windows_input_stream(
                         input_device,
@@ -3821,6 +4054,15 @@ class AmpSession:
                     self._error = str(error)
                 amp.running = False
                 input_ready.set()
+            finally:
+                if gc_was:
+                    gc.enable()
+
+        def run_pipewire_if_needed():
+            input_ready.wait(timeout=3.0)
+            if not amp.running or amp._duplex_mode:
+                return
+            amp.pump_pipewire(rate, blocksize, output_channels, pw_sink, music)
 
         music = None
         threads = []
@@ -3830,14 +4072,8 @@ class AmpSession:
             music = MusicBus(config["music_source"], rate, blocksize, amp)
             threads.append(threading.Thread(target=music.run, daemon=True))
         if pw_sink:
-            threads.append(
-                threading.Thread(
-                    target=amp.pump_pipewire,
-                    args=(rate, blocksize, output_channels, pw_sink, music),
-                    daemon=True,
-                )
-            )
-        else:
+            threads.append(threading.Thread(target=run_pipewire_if_needed, daemon=True))
+        elif output_device is not None:
             threads.append(
                 threading.Thread(
                     target=amp.pump_output,
@@ -3847,7 +4083,7 @@ class AmpSession:
             )
         if not _is_windows():
             threads.append(threading.Thread(target=amp.pump_obs, args=(rate, blocksize), daemon=True))
-        threads.append(threading.Thread(target=run_input, daemon=True))
+        threads.append(threading.Thread(target=run_capture, daemon=True))
         with self._lock:
             self.amp = amp
             self.config = stored
