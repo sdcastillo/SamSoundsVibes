@@ -395,6 +395,32 @@
         "E4"
       ],
       "tab": "e|--0-----1-----0---------|\nB|--1-----1-----1---------|\nG|--0-----2-----0---------|\nD|--2-----3-----2---------|\nA|--0-----3-----3---------|\nE|------------------------|"
+    },
+    {
+      "preset_slot": 248,
+      "song": "Dream On",
+      "artist": "Aerosmith",
+      "riff_name": "Intro arpeggio",
+      "tuning": "Standard E",
+      "key": "F minor",
+      "tempo_bpm": 68,
+      "difficulty": "Medium",
+      "tip": "Let each Fm tone ring\u2014pick low-to-high through the shape; keep the bass on fret 1 steady.",
+      "riff_pitches": [
+        "F2",
+        "A#2",
+        "F3",
+        "G#3",
+        "C4",
+        "F4",
+        "F2",
+        "A#2",
+        "F3",
+        "A3",
+        "C4",
+        "F4"
+      ],
+      "tab": "e|--1-----1---------------|\nB|--1-----1---------------|\nG|--1-----2---------------|\nD|--3-----3---------------|\nA|--1-----1---------------|\nE|--1-----1---------------|"
     }
   ]
 }

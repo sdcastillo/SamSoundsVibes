@@ -124,7 +124,7 @@ def test_riff_tabs_file_loads():
     assert RIFF_TABS.is_file()
     data = json.loads(RIFF_TABS.read_text(encoding="utf-8"))
     assert data.get("version") == 1
-    assert len(data.get("riffs") or []) == 16
+    assert len(data.get("riffs") or []) == 17
 
 
 def test_every_riff_tab_entry_has_required_fields(riff_data):

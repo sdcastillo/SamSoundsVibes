@@ -61,6 +61,15 @@ SIGNATURE_ORDER = [
     "Johnny B. Goode (Chuck Berry)",
     "Beatles Abbey Road Chime",
     "Barracuda (Heart Gallop)",
+    "Crystal Clean Chorus",
+    "Glass Sky Ambient Clean",
+    "Dream Clean Delay",
+    "Phaser Breeze Clean",
+    "Funk Snap Clean",
+    "Nashville Twang Clean",
+    "Midnight Jazz Clean",
+    "Twelve-String Clean",
+    "Dream On (Aerosmith Arpeggio)",
 ]
 
 QUICK_PRESETS = [
@@ -226,17 +235,17 @@ def test_phaser_changes_signal():
 def test_list_presets_signature_first():
     data = list_presets()
     rows = data["presets"]
-    assert len(rows) == 168
+    assert len(rows) == 177
     assert rows[0]["category"] == "Signature"
-    assert rows[39]["category"] == "Signature"
-    assert rows[40].get("category") is None
+    assert rows[48]["category"] == "Signature"
+    assert rows[49].get("category") is None
 
 
 def test_signature_preset_order_and_slots():
     path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     presets = data["presets"]
-    assert len(presets) == 40
+    assert len(presets) == 49
     for index, row in enumerate(presets):
         assert row["slot"] == 200 + index
         assert row["name"] == SIGNATURE_ORDER[index]
