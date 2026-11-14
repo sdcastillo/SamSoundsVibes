@@ -17,6 +17,9 @@ import numpy as np
 TAKE_ID_RE = re.compile(r"^[a-f0-9]{12}$")
 MAX_UPLOAD_BYTES = 420 * 1024 * 1024
 SAMPLE_RATE = 48000
+H264_CACHE_NAME = "video_h264.mp4"
+MP4_COPY_VIDEO_CODECS = frozenset({"h264", "hevc", "mpeg4"})
+RAW_VIDEO_NAMES = ("video.webm", "video.mp4", "video.mov", "video.mkv")
 
 
 def new_take_id() -> str:
@@ -135,57 +138,290 @@ def ffprobe_path() -> str | None:
     return shutil.which("ffprobe")
 
 
-def mux_mp4(video_path: Path, audio_wav: Path, output_path: Path) -> None:
+def _run_ffmpeg(cmd: list[str]) -> None:
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or "ffmpeg failed")
+
+
+def find_raw_video(directory: Path) -> Path | None:
+    for name in RAW_VIDEO_NAMES:
+        candidate = directory / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def probe_video_codec(path: Path) -> str | None:
+    fp = ffprobe_path()
+    if not fp or not path.is_file():
+        return None
+    proc = subprocess.run(
+        [
+            fp,
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_name",
+            "-of",
+            "csv=p=0",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        return None
+    name = proc.stdout.strip().lower()
+    return name or None
+
+
+def _video_input_flags(ff: str) -> list[str]:
+    """Prep WebKit WebM with missing duration / odd timestamps."""
+    proc = subprocess.run([ff, "-h"], capture_output=True, text=True)
+    if "-fps_mode" in proc.stdout or "-fps_mode" in proc.stderr:
+        return ["-fflags", "+genpts"]
+    return ["-fflags", "+genpts"]
+
+
+def _cfr_flags(ff: str) -> list[str]:
+    proc = subprocess.run([ff, "-h"], capture_output=True, text=True)
+    help_text = proc.stdout + proc.stderr
+    if "-fps_mode" in help_text:
+        return ["-fps_mode", "cfr"]
+    return ["-vsync", "cfr"]
+
+
+def ensure_h264_video_cache(
+    raw_video: Path,
+    cache_path: Path,
+) -> str:
+    """
+    Build video-only H.264 MP4 for fast nudge remuxes.
+    Returns "copy" if stream-copied, "transcode" if re-encoded.
+    """
     ff = ffmpeg_path()
     if not ff:
         raise RuntimeError("ffmpeg not found on PATH")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    codec = probe_video_codec(raw_video)
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    if codec in MP4_COPY_VIDEO_CODECS:
+        cmd = [
+            ff,
+            "-y",
+            "-i",
+            str(raw_video),
+            "-map",
+            "0:v:0",
+            "-an",
+            "-c:v",
+            "copy",
+            "-movflags",
+            "+faststart",
+            str(cache_path),
+        ]
+        _run_ffmpeg(cmd)
+        return "copy"
+    cmd = [
+        ff,
+        "-y",
+        *_video_input_flags(ff),
+        "-i",
+        str(raw_video),
+        "-map",
+        "0:v:0",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        *_cfr_flags(ff),
+        "-movflags",
+        "+faststart",
+        str(cache_path),
+    ]
+    _run_ffmpeg(cmd)
+    if probe_video_codec(cache_path) != "h264":
+        raise RuntimeError("H.264 cache transcode did not produce h264")
+    return "transcode"
+
+
+def refresh_h264_cache_from_take(take_mp4: Path, cache_path: Path) -> bool:
+    """If take.mp4 video is H.264, refresh cache via stream copy (no re-encode)."""
+    if not take_mp4.is_file():
+        return False
+    if probe_video_codec(take_mp4) not in MP4_COPY_VIDEO_CODECS:
+        return False
+    ff = ffmpeg_path()
+    if not ff:
+        return False
     cmd = [
         ff,
         "-y",
         "-i",
-        str(video_path),
-        "-i",
-        str(audio_wav),
+        str(take_mp4),
         "-map",
         "0:v:0",
-        "-map",
-        "1:a:0",
+        "-an",
         "-c:v",
         "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-shortest",
-        str(output_path),
+        "-movflags",
+        "+faststart",
+        str(cache_path),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or "ffmpeg mux failed")
+    try:
+        _run_ffmpeg(cmd)
+    except RuntimeError:
+        return False
+    return cache_path.is_file()
+
+
+def mux_mp4(video_path: Path, audio_wav: Path, output_path: Path) -> None:
+    """Mux video (H.264-compatible) + WAV into MP4; video stream copy, AAC audio."""
+    ff = ffmpeg_path()
+    if not ff:
+        raise RuntimeError("ffmpeg not found on PATH")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    vcodec = probe_video_codec(video_path)
+    video_args: list[str]
+    if vcodec in MP4_COPY_VIDEO_CODECS:
+        video_args = ["-c:v", "copy"]
+    else:
+        video_args = [
+            *_video_input_flags(ff),
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "20",
+            "-pix_fmt",
+            "yuv420p",
+            *_cfr_flags(ff),
+        ]
+    cmd = [
+        ff,
+        "-y",
+    ]
+    if vcodec not in MP4_COPY_VIDEO_CODECS:
+        cmd.extend(_video_input_flags(ff))
+    cmd.extend(
+        [
+            "-i",
+            str(video_path),
+            "-i",
+            str(audio_wav),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            *video_args,
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            "-shortest",
+            str(output_path),
+        ]
+    )
+    _run_ffmpeg(cmd)
 
 
 def probe_duration_seconds(path: Path) -> float:
     fp = ffprobe_path()
     if not fp or not path.is_file():
         return 0.0
-    cmd = [
-        fp,
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "default=noprint_wrappers=1:nokey=1",
-        str(path),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+
+    def _probe(entries: str) -> float:
+        cmd = [
+            fp,
+            "-v",
+            "error",
+            "-show_entries",
+            entries,
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            return 0.0
+        best = 0.0
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if not line or line.upper() == "N/A":
+                continue
+            try:
+                best = max(best, float(line))
+            except ValueError:
+                continue
+        return best
+
+    duration = _probe("format=duration")
+    if duration > 0:
+        return duration
+    duration = _probe("stream=duration")
+    if duration > 0:
+        return duration
+    vc, _ = probe_stream_count(path)
+    if vc > 0:
+        proc = subprocess.run(
+            [
+                fp,
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            try:
+                val = float(proc.stdout.strip())
+                if val > 0:
+                    return val
+            except ValueError:
+                pass
+    return 0.0
+
+
+def probe_pixel_format(path: Path) -> str | None:
+    fp = ffprobe_path()
+    if not fp or not path.is_file():
+        return None
+    proc = subprocess.run(
+        [
+            fp,
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=pix_fmt",
+            "-of",
+            "csv=p=0",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+    )
     if proc.returncode != 0:
-        return 0.0
-    try:
-        return float(proc.stdout.strip())
-    except ValueError:
-        return 0.0
+        return None
+    return proc.stdout.strip() or None
 
 
 def probe_stream_count(path: Path) -> tuple[int, int]:
@@ -262,21 +498,33 @@ class VideoTakeStore:
         self.save_meta(take_id, meta)
         return aligned_path
 
+    def ensure_video_h264_cache(self, take_id: str) -> tuple[Path, str]:
+        directory = self.take_dir(take_id)
+        raw = find_raw_video(directory)
+        if raw is None:
+            raise FileNotFoundError("uploaded video missing")
+        cache = directory / H264_CACHE_NAME
+        if cache.is_file() and probe_video_codec(cache) == "h264":
+            return cache, str(self.load_meta(take_id).get("h264_cache_mode") or "cache")
+        take_mp4 = directory / "take.mp4"
+        if take_mp4.is_file() and refresh_h264_cache_from_take(take_mp4, cache):
+            return cache, "copy"
+        mode = ensure_h264_video_cache(raw, cache)
+        return cache, mode
+
     def mux_take(self, take_id: str) -> Path:
         directory = self.take_dir(take_id)
-        video = None
-        for name in ("video.webm", "video.mp4", "video.mov"):
-            candidate = directory / name
-            if candidate.is_file():
-                video = candidate
-                break
-        if video is None:
+        raw = find_raw_video(directory)
+        if raw is None:
             raise FileNotFoundError("uploaded video missing")
         aligned = self.prepare_aligned_audio(take_id)
+        cache, cache_mode = self.ensure_video_h264_cache(take_id)
         output = directory / "take.mp4"
-        mux_mp4(video, aligned, output)
+        mux_mp4(cache, aligned, output)
         meta = self.load_meta(take_id)
         meta["muxed"] = True
         meta["mp4_mtime"] = int(time.time() * 1000)
+        meta["h264_cache_mode"] = cache_mode
+        meta["raw_video_codec"] = probe_video_codec(raw) or "unknown"
         self.save_meta(take_id, meta)
         return output

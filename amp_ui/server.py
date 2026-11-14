@@ -883,6 +883,26 @@ async def api_video_nudge(take_id: str, payload: dict):
     return {"ok": True, "take": _video_take_view(take_id), "nudge_ms": meta["nudge_ms"]}
 
 
+@app.post("/api/video/{take_id}/remux")
+async def api_video_remux(take_id: str, payload: dict = None):
+    payload = payload or {}
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    meta = video_store.load_meta(take_id)
+    if not meta:
+        return JSONResponse(status_code=404, content={"error": "Take not found"})
+    if payload.get("shift_ms") is not None:
+        meta["nudge_ms"] = float(payload.get("shift_ms"))
+        video_store.save_meta(take_id, meta)
+    try:
+        video_store.mux_take(take_id)
+    except Exception as error:
+        return JSONResponse(status_code=500, content={"error": f"Remux failed: {error}"})
+    return {"ok": True, "take": _video_take_view(take_id), "nudge_ms": meta.get("nudge_ms", 0.0)}
+
+
 @app.delete("/api/video/{take_id}")
 def api_video_delete(take_id: str):
     try:

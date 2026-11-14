@@ -17,6 +17,7 @@ if str(AMP_UI) not in sys.path:
     sys.path.insert(0, str(AMP_UI))
 
 from video_take import (  # noqa: E402
+    H264_CACHE_NAME,
     VideoTakeStore,
     align_pcm16_mono,
     alignment_trim_pad_ms,
@@ -24,7 +25,9 @@ from video_take import (  # noqa: E402
     mono_float_to_wav_bytes,
     mux_mp4,
     probe_duration_seconds,
+    probe_pixel_format,
     probe_stream_count,
+    probe_video_codec,
     validate_take_id,
     ffmpeg_path,
 )
@@ -79,6 +82,24 @@ def take_store(tmp_path):
     return VideoTakeStore(tmp_path)
 
 
+def _has_encoder(name: str) -> bool:
+    ff = ffmpeg_path()
+    if not ff:
+        return False
+    proc = subprocess.run([ff, "-hide_banner", "-encoders"], capture_output=True, text=True)
+    return name in proc.stdout
+
+
+def _write_tone_wav(path: Path, seconds: float = 1.0, rate: int = 48000) -> None:
+    tone = np.zeros(int(seconds * rate), dtype=np.int16)
+    tone[1000:8000] = (np.sin(np.linspace(0, 40 * np.pi, 7000)) * 20000).astype(np.int16)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(tone.tobytes())
+
+
 def test_mux_pipeline_with_lavfi(tmp_path, take_store: VideoTakeStore):
     if not ffmpeg_path():
         pytest.skip("ffmpeg not installed")
@@ -91,14 +112,7 @@ def test_mux_pipeline_with_lavfi(tmp_path, take_store: VideoTakeStore):
         "nudge_ms": 0.0,
     }
     take_store.save_meta(take_id, meta)
-    tone = np.zeros(48000, dtype=np.int16)
-    tone[1000:8000] = (np.sin(np.linspace(0, 40 * np.pi, 7000)) * 20000).astype(np.int16)
-    raw = directory / "audio_raw.wav"
-    with wave.open(str(raw), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(48000)
-        wf.writeframes(tone.tobytes())
+    _write_tone_wav(directory / "audio_raw.wav")
     video = directory / "video.webm"
     subprocess.run(
         [
@@ -121,6 +135,152 @@ def test_mux_pipeline_with_lavfi(tmp_path, take_store: VideoTakeStore):
     assert vc == 1 and ac == 1
     duration = probe_duration_seconds(out)
     assert 0.7 <= duration <= 1.4
+
+
+def test_vp8_webm_muxes_to_h264_mp4(tmp_path, take_store: VideoTakeStore):
+    if not ffmpeg_path():
+        pytest.skip("ffmpeg not installed")
+    if not _has_encoder("libvpx"):
+        pytest.skip("libvpx encoder not available")
+    if not _has_encoder("libx264"):
+        pytest.skip("libx264 encoder not available")
+    take_id = "aabbccddeeff"
+    directory = take_store.take_dir(take_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    take_store.save_meta(
+        take_id,
+        {
+            "audio_start_server_ms": 1000.0,
+            "video_start_server_ms": 1000.0,
+            "nudge_ms": 0.0,
+        },
+    )
+    _write_tone_wav(directory / "audio_raw.wav", seconds=1.2)
+    video = directory / "video.webm"
+    subprocess.run(
+        [
+            ffmpeg_path(),
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=320x240:rate=15:duration=1.1",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libvpx",
+            "-f",
+            "webm",
+            str(video),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    assert probe_video_codec(video) == "vp8"
+    out = take_store.mux_take(take_id)
+    assert out.is_file()
+    assert probe_video_codec(out) == "h264"
+    assert probe_pixel_format(out) == "yuv420p"
+    _, ac = probe_stream_count(out)
+    assert ac == 1
+    audio_dur = probe_duration_seconds(directory / "audio_aligned.wav")
+    mp4_dur = probe_duration_seconds(out)
+    assert mp4_dur > 0
+    assert abs(mp4_dur - min(audio_dur, probe_duration_seconds(directory / H264_CACHE_NAME))) < 0.35
+    meta = take_store.load_meta(take_id)
+    assert meta.get("h264_cache_mode") == "transcode"
+    cache = directory / H264_CACHE_NAME
+    assert cache.is_file()
+    assert probe_video_codec(cache) == "h264"
+
+
+def test_vp8_nudge_reuses_h264_cache_without_retranscode(tmp_path, take_store: VideoTakeStore):
+    if not ffmpeg_path():
+        pytest.skip("ffmpeg not installed")
+    if not _has_encoder("libvpx") or not _has_encoder("libx264"):
+        pytest.skip("libvpx/libx264 not available")
+    take_id = "112233445566"
+    directory = take_store.take_dir(take_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    take_store.save_meta(
+        take_id,
+        {
+            "audio_start_server_ms": 0.0,
+            "video_start_server_ms": 0.0,
+            "nudge_ms": 0.0,
+        },
+    )
+    _write_tone_wav(directory / "audio_raw.wav", seconds=0.8)
+    video = directory / "video.webm"
+    subprocess.run(
+        [
+            ffmpeg_path(),
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=160x120:rate=10:duration=0.75",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libvpx",
+            str(video),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    take_store.mux_take(take_id)
+    cache = directory / H264_CACHE_NAME
+    assert cache.is_file()
+    cache_mtime = cache.stat().st_mtime_ns
+    meta = take_store.load_meta(take_id)
+    meta["nudge_ms"] = 10.0
+    take_store.save_meta(take_id, meta)
+    take_store.mux_take(take_id)
+    assert cache.stat().st_mtime_ns == cache_mtime
+    assert take_store.load_meta(take_id).get("h264_cache_mode") == "transcode"
+
+
+def test_h264_mp4_upload_uses_copy_cache(tmp_path, take_store: VideoTakeStore):
+    if not ffmpeg_path():
+        pytest.skip("ffmpeg not installed")
+    if not _has_encoder("libx264"):
+        pytest.skip("libx264 encoder not available")
+    take_id = "deadbeefcafe"
+    directory = take_store.take_dir(take_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    take_store.save_meta(
+        take_id,
+        {
+            "audio_start_server_ms": 0.0,
+            "video_start_server_ms": 0.0,
+            "nudge_ms": 0.0,
+        },
+    )
+    _write_tone_wav(directory / "audio_raw.wav", seconds=0.6)
+    video = directory / "video.mp4"
+    subprocess.run(
+        [
+            ffmpeg_path(),
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=240x180:rate=24:duration=0.55",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            str(video),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    assert probe_video_codec(video) == "h264"
+    take_store.mux_take(take_id)
+    meta = take_store.load_meta(take_id)
+    assert meta.get("h264_cache_mode") == "copy"
+    assert probe_video_codec(directory / "take.mp4") == "h264"
 
 
 def test_nudge_changes_aligned_audio(tmp_path, take_store: VideoTakeStore):

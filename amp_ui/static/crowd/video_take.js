@@ -20,6 +20,17 @@ const vtNudgeCoarsePlus = document.querySelector("#vt-nudge-coarse-plus");
 const vtRecordTop = document.querySelector("#vt-record-top");
 const vtTakeSection = document.querySelector("#video-take");
 const vtTakeCard = document.querySelector(".video-take-card");
+const vtRetryMux = document.querySelector("#vt-retry-mux");
+
+const RECORDER_MIME_PRIORITY = [
+  "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+  "video/mp4;codecs=h264,aac",
+  "video/mp4",
+  "video/webm;codecs=h264,opus",
+  "video/webm;codecs=vp9,opus",
+  "video/webm;codecs=vp8,opus",
+  "video/webm",
+];
 
 let clockOffsetMs = 0;
 let takeId = null;
@@ -35,6 +46,27 @@ function paintStatus(text, warn = false) {
   if (!vtStatus) return;
   vtStatus.textContent = text;
   vtStatus.classList.toggle("warn", warn);
+}
+
+function pickRecorderMimeType() {
+  if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== "function") {
+    return "";
+  }
+  for (const mime of RECORDER_MIME_PRIORITY) {
+    if (MediaRecorder.isTypeSupported(mime)) return mime;
+  }
+  return "";
+}
+
+function uploadFilenameForMime(mimeType) {
+  const mime = String(mimeType || "").toLowerCase();
+  if (mime.includes("mp4")) return "take.mp4";
+  return "take.webm";
+}
+
+function setRetryMuxVisible(show) {
+  if (!vtRetryMux) return;
+  vtRetryMux.hidden = !show;
 }
 
 function fmtElapsed(ms) {
@@ -136,10 +168,9 @@ async function startTake(source = "browser") {
     video: { facingMode },
     audio: true,
   });
-  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
-    ? "video/webm;codecs=vp8,opus"
-    : "video/webm";
-  mediaRecorder = new MediaRecorder(mediaStream, { mimeType: mime });
+  const mime = pickRecorderMimeType();
+  const options = mime ? { mimeType: mime } : undefined;
+  mediaRecorder = new MediaRecorder(mediaStream, options);
   chunks = [];
   mediaRecorder.ondataavailable = (event) => {
     if (event.data && event.data.size) chunks.push(event.data);
@@ -160,19 +191,44 @@ async function startTake(source = "browser") {
   paintStatus(`Recording… take ${takeId}`);
 }
 
+async function retryMux(shiftMs = 0) {
+  if (!takeId) return;
+  paintStatus("Retrying mux…");
+  setRetryMuxVisible(false);
+  try {
+    const response = await fetch(`/api/video/${takeId}/remux`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shift_ms: shiftMs }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Remux failed");
+    showResult(payload.take);
+    paintStatus("Take ready — nudge if lip-sync is off.");
+  } catch (error) {
+    paintStatus(error.message, true);
+    setRetryMuxVisible(true);
+  }
+}
+
 async function stopTakeAndUpload(blob) {
   paintStatus("Uploading & muxing…");
+  setRetryMuxVisible(false);
   await fetch(`/api/video/${takeId}/stop`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ client_video_start_ms: clientVideoStartMs }),
   });
   const form = new FormData();
-  form.append("file", blob, blob.type.includes("mp4") ? "take.mp4" : "take.webm");
+  const uploadMime = blob.type || (mediaRecorder && mediaRecorder.mimeType) || "";
+  form.append("file", blob, uploadFilenameForMime(uploadMime));
   form.append("client_video_start_ms", String(clientVideoStartMs));
   const response = await fetch(`/api/video/${takeId}/upload`, { method: "POST", body: form });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || "Upload failed");
+  if (!response.ok) {
+    setRetryMuxVisible(true);
+    throw new Error(payload.error || "Upload failed");
+  }
   showResult(payload.take);
   paintStatus("Take ready — nudge if lip-sync is off.");
 }
@@ -214,6 +270,7 @@ async function stopTake() {
     await stopTakeAndUpload(blob);
   } catch (error) {
     paintStatus(error.message, true);
+    if (takeId) setRetryMuxVisible(true);
   }
 }
 
@@ -291,6 +348,10 @@ if (vtDelete) {
     if (vtResult) vtResult.removeAttribute("src");
     paintStatus("Take deleted.");
   });
+}
+if (vtRetryMux) {
+  vtRetryMux.addEventListener("click", () => retryMux(0));
+  vtRetryMux.hidden = true;
 }
 if (vtShare) {
   vtShare.addEventListener("click", async () => {

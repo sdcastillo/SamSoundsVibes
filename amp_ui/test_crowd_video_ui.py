@@ -14,6 +14,7 @@ def test_crowd_html_has_video_take_section():
     assert 'id="vt-nudge-plus"' in html
     assert 'id="vt-external"' in html
     assert 'id="vt-share"' in html
+    assert 'id="vt-retry-mux"' in html
 
 
 def test_crowd_video_take_js_wires_api():
@@ -23,6 +24,17 @@ def test_crowd_video_take_js_wires_api():
     assert "/api/video/" in js and "/upload" in js
     assert "client_video_start_ms" in js
     assert "nudge" in js
+    assert "/remux" in js
+
+
+def test_crowd_video_take_js_prefers_mp4_mime_before_webm():
+    js = (REPO / "amp_ui/static/crowd/video_take.js").read_text(encoding="utf-8")
+    assert "RECORDER_MIME_PRIORITY" in js
+    mp4_pos = js.find('"video/mp4"')
+    vp8_pos = js.find('"video/webm;codecs=vp8,opus"')
+    assert mp4_pos > 0 and vp8_pos > mp4_pos
+    assert "pickRecorderMimeType" in js
+    assert "MediaRecorder.isTypeSupported" in js
 
 
 def test_crowd_top_record_video_button_and_anchor():
