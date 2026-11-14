@@ -120,23 +120,23 @@ def api_devices():
 
 
 GESTURE_MAP = [
-    {"play": "E A D", "cue": "status update", "tab": "e|--0--5--10--|", "emoji": "🟢", "emotion": "steady", "feel": "bright (major chord)"},
-    {"play": "G B E", "cue": "next chapter", "tab": "e|--3--7--12--|", "emoji": "📖", "emotion": "hopeful", "feel": "bright (major chord)"},
-    {"play": "A C E", "cue": "next field guide promo draft", "tab": "e|--5--8--12--|", "emoji": "🌿", "emotion": "curious", "feel": "heavy (minor chord)"},
-    {"play": "E G B", "cue": "quick security check", "tab": "e|--0--3--7---|", "emoji": "🛡️", "emotion": "cautious", "feel": "heavy (minor chord)"},
-    {"play": "D F# A", "cue": "election forecast summary", "tab": "D|--0--4--7---|", "emoji": "🗳️", "emotion": "tense", "feel": "bright (major chord)"},
-    {"play": "C E G", "cue": "keep going", "tab": "e|--8--12--15-|", "emoji": "💪", "emotion": "encouraged", "feel": "bright (major chord)"},
-    {"play": "G B D", "cue": "next", "tab": "e|--3--7--10--|", "emoji": "➡️", "emotion": "moving on", "feel": "bright (major chord)"},
-    {"play": "A C# E", "cue": "show me", "tab": "e|--5--9--12--|", "emoji": "👀", "emotion": "curious", "feel": "bright (major chord)"},
-    {"play": "E G# B", "cue": "fix it", "tab": "e|--0--4--7---|", "emoji": "🛠️", "emotion": "determined", "feel": "bright (major chord)"},
-    {"play": "D F A", "cue": "render", "tab": "D|--0--3--7---|", "emoji": "🎨", "emotion": "creative", "feel": "heavy (minor chord)"},
-    {"play": "B D F#", "cue": "pause", "tab": "e|--7--10--14-|", "emoji": "🌙", "emotion": "resting", "feel": "heavy (minor chord)"},
-    {"play": "Hold E2 ~1.5s", "cue": "status update", "tab": "E|--0--|", "emoji": "🟢", "emotion": "steady", "feel": "calm (one held note)"},
-    {"play": "Hold A2 ~1.5s", "cue": "next chapter", "tab": "A|--0--|", "emoji": "📖", "emotion": "hopeful", "feel": "calm (one held note)"},
-    {"play": "Hold D3 ~1.5s", "cue": "start recording", "tab": "D|--0--|", "emoji": "🔴", "emotion": "focused", "feel": "calm (one held note)"},
-    {"play": "Hold G3 ~1.5s", "cue": "next field guide promo draft", "tab": "G|--0--|", "emoji": "🌿", "emotion": "curious", "feel": "calm (one held note)"},
-    {"play": "Hold B3 ~1.5s", "cue": "quick security check", "tab": "B|--0--|", "emoji": "🛡️", "emotion": "cautious", "feel": "calm (one held note)"},
-    {"play": "Hold E4 ~1.5s", "cue": "election forecast summary", "tab": "e|--0--|", "emoji": "🗳️", "emotion": "tense", "feel": "calm (one held note)"},
+    {"play": "E A D", "cue": "hello", "tab": "e|--0--5--10--|", "emoji": "👋", "emotion": "warm", "feel": "bright (major chord)"},
+    {"play": "G B E", "cue": "thank you", "tab": "e|--3--7--12--|", "emoji": "🙏", "emotion": "grateful", "feel": "bright (major chord)"},
+    {"play": "A C E", "cue": "I'm sad", "tab": "e|--5--8--12--|", "emoji": "🌧️", "emotion": "sad", "feel": "heavy (minor chord)"},
+    {"play": "E G B", "cue": "I'm tired", "tab": "e|--0--3--7---|", "emoji": "😴", "emotion": "tired", "feel": "heavy (minor chord)"},
+    {"play": "D F# A", "cue": "good morning", "tab": "D|--0--4--7---|", "emoji": "☀️", "emotion": "cheerful", "feel": "bright (major chord)"},
+    {"play": "C E G", "cue": "let's go", "tab": "e|--8--12--15-|", "emoji": "🚀", "emotion": "excited", "feel": "bright (major chord)"},
+    {"play": "G B D", "cue": "good job", "tab": "e|--3--7--10--|", "emoji": "👍", "emotion": "proud", "feel": "bright (major chord)"},
+    {"play": "A C# E", "cue": "I love it", "tab": "e|--5--9--12--|", "emoji": "❤️", "emotion": "joyful", "feel": "bright (major chord)"},
+    {"play": "E G# B", "cue": "we did it", "tab": "e|--0--4--7---|", "emoji": "🎉", "emotion": "triumphant", "feel": "bright (major chord)"},
+    {"play": "D F A", "cue": "I don't understand", "tab": "D|--0--3--7---|", "emoji": "🤔", "emotion": "confused", "feel": "heavy (minor chord)"},
+    {"play": "B D F#", "cue": "I'm frustrated", "tab": "e|--7--10--14-|", "emoji": "😤", "emotion": "frustrated", "feel": "heavy (minor chord)"},
+    {"play": "Hold E2 ~1.5s", "cue": "help me", "tab": "E|--0--|", "emoji": "🆘", "emotion": "urgent", "feel": "calm (one held note)"},
+    {"play": "Hold A2 ~1.5s", "cue": "please", "tab": "A|--0--|", "emoji": "🥺", "emotion": "asking", "feel": "calm (one held note)"},
+    {"play": "Hold D3 ~1.5s", "cue": "say that again", "tab": "D|--0--|", "emoji": "🔁", "emotion": "patient", "feel": "calm (one held note)"},
+    {"play": "Hold G3 ~1.5s", "cue": "slow down", "tab": "G|--0--|", "emoji": "🐢", "emotion": "too fast", "feel": "calm (one held note)"},
+    {"play": "Hold B3 ~1.5s", "cue": "take a break", "tab": "B|--0--|", "emoji": "🌙", "emotion": "resting", "feel": "calm (one held note)"},
+    {"play": "Hold E4 ~1.5s", "cue": "I'm here", "tab": "e|--0--|", "emoji": "📍", "emotion": "present", "feel": "calm (one held note)"},
     {"play": "E picked 3 times", "cue": "yes", "tab": "e|--0--0--0--|", "emoji": "✅", "emotion": "glad", "feel": "plain (same note three times)"},
     {"play": "B picked 3 times", "cue": "no", "tab": "B|--0--0--0--|", "emoji": "✋", "emotion": "firm", "feel": "plain (same note three times)"},
 ]
@@ -733,6 +733,11 @@ def music_landing():
 @app.get("/download")
 def download_page():
     return FileResponse(SITE / "download.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/music/guitar-controller")
+def guitar_controller_page():
+    return FileResponse(SITE / "guitar-controller.html", headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

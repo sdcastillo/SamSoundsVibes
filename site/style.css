@@ -319,3 +319,26 @@ footer {
   .platforms { grid-template-columns: 1.4fr 1fr 1fr; align-items: start; }
   .cards { grid-template-columns: 1fr 1fr 1fr 1fr; }
 }
+
+/* Guitar Controller page (gc-): chessboard language, palette only */
+.gc-checker { height: 24px; background: repeating-conic-gradient(#111111 0% 25%, #F7F7F7 0% 50%); background-size: 24px 24px; border-top: 2px solid #D4AF37; border-bottom: 2px solid #D4AF37; }
+.gc-header { background: #0B1F3A; color: #F7F7F7; padding: 1.5rem 0 0; }
+.gc-header-inner { width: min(960px, calc(100% - 2rem)); margin: 0 auto; padding-bottom: 1.25rem; }
+.gc-wordmark { margin: 0; color: #D4AF37; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.8rem; }
+.gc-section { padding: 1.75rem 0; }
+.gc-section-inner { width: min(960px, calc(100% - 2rem)); margin: 0 auto; }
+.gc-section--navy { background: #0B1F3A; color: #F7F7F7; }
+.gc-section--navy-raise { background: #163354; color: #F7F7F7; }
+.gc-section--light { background: #F7F7F7; color: #111111; }
+.gc-section--light a { color: #163354; }
+.gc-section--light a:hover { color: #0B1F3A; }
+.gc-table-wrap { overflow-x: auto; margin: 0.75rem 0 1.25rem; }
+.gc-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.gc-table th, .gc-table td { padding: 0.45rem 0.6rem; border: 1px solid #2A2A2A; text-align: left; white-space: nowrap; }
+.gc-section--light .gc-table th { background: #0B1F3A; color: #D4AF37; }
+.gc-section--navy .gc-table th, .gc-section--navy-raise .gc-table th { background: #111111; color: #D4AF37; }
+.gc-shot { margin: 0 0 1.25rem; background: #111111; border: 1px solid #2A2A2A; border-radius: 12px; padding: 0.8rem; }
+.gc-shot figcaption { color: #F7F7F7; font-size: 0.85rem; margin-top: 0.6rem; }
+.gc-shot-img, .shot img.gc-shot-img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.gc-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1rem; }
+@media (min-width: 800px) { .gc-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; } }

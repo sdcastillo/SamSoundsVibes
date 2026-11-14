@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guitar Controller — talk with a guitar · Sam Castle</title>
+  <link rel="icon" href="/static/brand/rook.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site/style.css?v=brand1">
+</head>
+<body>
+  <header class="gc-header">
+    <div class="gc-header-inner">
+      <div class="brand-row">
+        <img class="brand-rook" src="/static/brand/rook.svg" alt="" width="44" height="44">
+        <p class="gc-wordmark">Sam Castle</p>
+      </div>
+      <p class="kicker">Music · Guitar Controller</p>
+      <h1>Guitar Controller — talk with a guitar</h1>
+      <p class="lede">Play a shape on the strings. It becomes a natural line of text — with the feeling of the chord carried by an emoji.</p>
+    </div>
+    <div class="gc-checker" aria-hidden="true"></div>
+  </header>
+
+  <section class="gc-section gc-section--light">
+    <div class="gc-section-inner">
+      <h2>Why</h2>
+      <p>Typing is hard with limited motor control, so the guitar is the keyboard. Instead of typing a message letter by letter, you play a chord shape, a held note, or the same note three times — and that gesture becomes a short, natural sentence.</p>
+      <p>Chords carry feeling, and emoji carry it in text for readers who can't hear. A bright major chord and a heavy minor chord can share almost the same words on a screen; the emoji and emotion word keep the feeling readable for someone who is deaf, reading in a chat, or listening through a screen reader.</p>
+    </div>
+  </section>
+
+  <section class="gc-section gc-section--navy">
+    <div class="gc-section-inner">
+      <h2>The logic</h2>
+      <p>The gestures are the same as always — only the words are now natural, the way you would actually talk, not bot commands.</p>
+      <ul>
+        <li><strong>Major chord = social / positive.</strong> Bright: hello, thank you, good morning, let's go.</li>
+        <li><strong>Minor chord = feelings.</strong> Heavy: I'm sad, I'm tired, I don't understand, I'm frustrated.</li>
+        <li><strong>One held note = a need.</strong> Calm: help me, please, say that again, slow down, take a break, I'm here.</li>
+        <li><strong>Same note picked 3 times = yes / no.</strong> Plain: yes ✅ glad, no ✋ firm.</li>
+      </ul>
+    </div>
+  </section>
+  <div class="gc-checker" aria-hidden="true"></div>
+
+  <section class="gc-section gc-section--light">
+    <div class="gc-section-inner">
+      <h2>The full map</h2>
+
+      <h3>Social</h3>
+      <div class="gc-table-wrap"><table class="gc-table">
+        <thead><tr><th>Play</th><th>Says</th><th>Emoji / emotion</th><th>Tab</th></tr></thead>
+        <tbody>
+          <tr><td>E A D</td><td>hello</td><td>👋 warm</td><td><code>e|--0--5--10--|</code></td></tr>
+          <tr><td>G B E</td><td>thank you</td><td>🙏 grateful</td><td><code>e|--3--7--12--|</code></td></tr>
+          <tr><td>D F# A</td><td>good morning</td><td>☀️ cheerful</td><td><code>D|--0--4--7---|</code></td></tr>
+          <tr><td>C E G</td><td>let's go</td><td>🚀 excited</td><td><code>e|--8--12--15-|</code></td></tr>
+          <tr><td>G B D</td><td>good job</td><td>👍 proud</td><td><code>e|--3--7--10--|</code></td></tr>
+          <tr><td>A C# E</td><td>I love it</td><td>❤️ joyful</td><td><code>e|--5--9--12--|</code></td></tr>
+          <tr><td>E G# B</td><td>we did it</td><td>🎉 triumphant</td><td><code>e|--0--4--7---|</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Feelings</h3>
+      <div class="gc-table-wrap"><table class="gc-table">
+        <thead><tr><th>Play</th><th>Says</th><th>Emoji / emotion</th><th>Tab</th></tr></thead>
+        <tbody>
+          <tr><td>A C E</td><td>I'm sad</td><td>🌧️ sad</td><td><code>e|--5--8--12--|</code></td></tr>
+          <tr><td>E G B</td><td>I'm tired</td><td>😴 tired</td><td><code>e|--0--3--7---|</code></td></tr>
+          <tr><td>D F A</td><td>I don't understand</td><td>🤔 confused</td><td><code>D|--0--3--7---|</code></td></tr>
+          <tr><td>B D F#</td><td>I'm frustrated</td><td>😤 frustrated</td><td><code>e|--7--10--14-|</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Needs</h3>
+      <div class="gc-table-wrap"><table class="gc-table">
+        <thead><tr><th>Play</th><th>Says</th><th>Emoji / emotion</th><th>Tab</th></tr></thead>
+        <tbody>
+          <tr><td>Hold E2 ~1.5s</td><td>help me</td><td>🆘 urgent</td><td><code>E|--0--|</code></td></tr>
+          <tr><td>Hold A2 ~1.5s</td><td>please</td><td>🥺 asking</td><td><code>A|--0--|</code></td></tr>
+          <tr><td>Hold D3 ~1.5s</td><td>say that again</td><td>🔁 patient</td><td><code>D|--0--|</code></td></tr>
+          <tr><td>Hold G3 ~1.5s</td><td>slow down</td><td>🐢 too fast</td><td><code>G|--0--|</code></td></tr>
+          <tr><td>Hold B3 ~1.5s</td><td>take a break</td><td>🌙 resting</td><td><code>B|--0--|</code></td></tr>
+          <tr><td>Hold E4 ~1.5s</td><td>I'm here</td><td>📍 present</td><td><code>e|--0--|</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Yes / No</h3>
+      <div class="gc-table-wrap"><table class="gc-table">
+        <thead><tr><th>Play</th><th>Says</th><th>Emoji / emotion</th><th>Tab</th></tr></thead>
+        <tbody>
+          <tr><td>E picked 3 times</td><td>yes</td><td>✅ glad</td><td><code>e|--0--0--0--|</code></td></tr>
+          <tr><td>B picked 3 times</td><td>no</td><td>✋ firm</td><td><code>B|--0--0--0--|</code></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="gc-section gc-section--navy-raise">
+    <div class="gc-section-inner">
+      <h2>The app</h2>
+      <div class="gc-shots">
+        <figure class="gc-shot">
+          <img class="gc-shot-img" src="/site/media/shots/amp.png" alt="Guitar Amp main page with Castle theme, tuner, While you play, and Gain, Tone and Space cards" width="786" height="956">
+          <figcaption>Amp — the Castle-theme amp page: tuner, “While you play”, and the Gain / Tone / Space cards.</figcaption>
+        </figure>
+        <figure class="gc-shot">
+          <img class="gc-shot-img" src="/site/media/shots/practice.png" alt="Practice tab showing Gentle Evening with scales and lessons" width="786" height="956">
+          <figcaption>Practice — Gentle Evening in F major, with scales and step-by-step lessons.</figcaption>
+        </figure>
+        <figure class="gc-shot">
+          <img class="gc-shot-img" src="/site/media/shots/riffs.png" alt="Riffs and leads phrase with tab and the full fretboard" width="785" height="748">
+          <figcaption>Riffs &amp; leads — one shape per bar, scored play-along, and the fretboard.</figcaption>
+        </figure>
+        <figure class="gc-shot">
+          <img class="gc-shot-img" src="/site/media/shots/song-studio.png" alt="Song Studio showing notation and guitar tab for Sunrise Redline" width="777" height="870">
+          <figcaption>Song Studio — notation and guitar tab for Sunrise Redline, section by section.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+  <div class="gc-checker" aria-hidden="true"></div>
+
+  <section class="gc-section gc-section--light">
+    <div class="gc-section-inner">
+      <h2>Three ways it reaches a chat or app</h2>
+      <ol class="uses">
+        <li><strong>Type at your cursor.</strong> On the amp page, tick “Type gestures at my cursor” before you Start — each cue is typed where your cursor is.</li>
+        <li><strong>Copy button.</strong> The Copy button on the amp page (and on Crowd Fx) copies <code>“&lt;cue&gt; &lt;emoji&gt;”</code>, ready to paste into any chat.</li>
+        <li><strong>Webhook.</strong> <code>POST /api/share</code> with <code>{"webhook":"https://..."}</code>; when <code>/api/gestures</code> is polled and the newest cue changed, the server POSTs <code>{"text","time","source":"guitar","emoji","emotion","message"}</code> to that URL.</li>
+      </ol>
+      <div class="gc-actions">
+        <a class="button" href="/music">Back to Music</a>
+        <a class="button" href="/download">Download</a>
+        <a class="button" href="/">Open the amp</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="gc-section gc-section--navy">
+    <div class="gc-section-inner">
+      <p><a href="/music">Music</a> · <a href="/download">Download</a> · <a href="/">The amp</a></p>
+    </div>
+  </footer>
+</body>
+</html>
