@@ -2,7 +2,7 @@
   "tracks": {
     "paradise-road": {
       "peak": 0.89,
-      "rms": 0.43823953020609885,
+      "rms": 0.41485134921765665,
       "duration": 132.76625850340136,
       "channels": 2,
       "sampleRate": 44100,
@@ -14,7 +14,7 @@
     },
     "a-minor-blues": {
       "peak": 0.89,
-      "rms": 0.5460153399643858,
+      "rms": 0.5368523481978109,
       "duration": 130.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -26,7 +26,7 @@
     },
     "e-minor-rock": {
       "peak": 0.89,
-      "rms": 0.46883672823961736,
+      "rms": 0.4240597897563117,
       "duration": 104.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -37,8 +37,8 @@
       "form": "Theme & Contrast"
     },
     "g-major": {
-      "peak": 0.89,
-      "rms": 0.456218190643773,
+      "peak": 0.8899999999999999,
+      "rms": 0.4324125461406193,
       "duration": 115.55555555555556,
       "channels": 2,
       "sampleRate": 44100,
@@ -49,8 +49,8 @@
       "form": "Theme & Contrast"
     },
     "d-dorian-funk": {
-      "peak": 0.89,
-      "rms": 0.4693764102801263,
+      "peak": 0.8900000000000001,
+      "rms": 0.4512426232030111,
       "duration": 122.35328798185941,
       "channels": 2,
       "sampleRate": 44100,
@@ -62,7 +62,7 @@
     },
     "a-dorian-house": {
       "peak": 0.89,
-      "rms": 0.4455722662087778,
+      "rms": 0.392352519588587,
       "duration": 99.04761904761905,
       "channels": 1,
       "sampleRate": 22050,
@@ -73,8 +73,8 @@
       "form": "Theme & Contrast"
     },
     "e-hard-rock": {
-      "peak": 0.89,
-      "rms": 0.3341139586841592,
+      "peak": 0.8899999999999999,
+      "rms": 0.32440135195429326,
       "duration": 91.76526077097506,
       "channels": 1,
       "sampleRate": 22050,
@@ -86,7 +86,7 @@
     },
     "d-string-score": {
       "peak": 0.89,
-      "rms": 0.3126767903486379,
+      "rms": 0.31285498775045456,
       "duration": 120.0,
       "channels": 1,
       "sampleRate": 22050,
@@ -98,7 +98,7 @@
     },
     "g-bluegrass": {
       "peak": 0.89,
-      "rms": 0.3323707321846872,
+      "rms": 0.33307651007944145,
       "duration": 90.0004081632653,
       "channels": 1,
       "sampleRate": 22050,
@@ -110,7 +110,7 @@
     },
     "d-lydian-ambient": {
       "peak": 0.89,
-      "rms": 0.2771027808452485,
+      "rms": 0.27721642817747016,
       "duration": 135.0008163265306,
       "channels": 1,
       "sampleRate": 22050,
@@ -122,7 +122,7 @@
     },
     "moonlit-echo-piano": {
       "peak": 0.89,
-      "rms": 0.2959916316631604,
+      "rms": 0.29144437923382194,
       "duration": 119.99986394557823,
       "channels": 2,
       "sampleRate": 44100,
@@ -133,8 +133,8 @@
       "form": "Sonata"
     },
     "c-gentle-evening-piano": {
-      "peak": 0.89,
-      "rms": 0.27298272704927634,
+      "peak": 0.8899999999999999,
+      "rms": 0.26904138978437164,
       "duration": 120.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -146,7 +146,7 @@
     },
     "bach-prelude-d": {
       "peak": 0.89,
-      "rms": 0.3241692694638079,
+      "rms": 0.32250626275442495,
       "duration": 120.00027210884353,
       "channels": 2,
       "sampleRate": 44100,
@@ -158,7 +158,7 @@
     },
     "mozart-k545": {
       "peak": 0.89,
-      "rms": 0.3217106884403775,
+      "rms": 0.3250931563374212,
       "duration": 120.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -170,7 +170,7 @@
     },
     "paganini-caprice-24": {
       "peak": 0.89,
-      "rms": 0.3745002137955013,
+      "rms": 0.37182826449009804,
       "duration": 112.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -181,8 +181,8 @@
       "form": "Sonata"
     },
     "paganini-caprice-5": {
-      "peak": 0.8899999999999999,
-      "rms": 0.3470211164936672,
+      "peak": 0.89,
+      "rms": 0.3516775092269211,
       "duration": 120.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -194,7 +194,7 @@
     },
     "chopin-nocturne-e-major": {
       "peak": 0.89,
-      "rms": 0.33547237132753094,
+      "rms": 0.32552615345155567,
       "duration": 120.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -206,7 +206,7 @@
     },
     "chopin-prelude-e-minor": {
       "peak": 0.8899999999999999,
-      "rms": 0.2824300185139589,
+      "rms": 0.2764079188041223,
       "duration": 119.99972789115647,
       "channels": 2,
       "sampleRate": 44100,
@@ -218,7 +218,7 @@
     },
     "debussy-clair-d-major": {
       "peak": 0.89,
-      "rms": 0.303240860975394,
+      "rms": 0.29953869729086463,
       "duration": 120.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -230,7 +230,7 @@
     },
     "vivaldi-spring-e-major": {
       "peak": 0.89,
-      "rms": 0.41495816647796935,
+      "rms": 0.41303462933330687,
       "duration": 101.8184126984127,
       "channels": 2,
       "sampleRate": 44100,
@@ -242,7 +242,7 @@
     },
     "beethoven-moonlight-a-minor": {
       "peak": 0.89,
-      "rms": 0.26894315331358876,
+      "rms": 0.26404061383913446,
       "duration": 120.0,
       "channels": 2,
       "sampleRate": 44100,
@@ -254,7 +254,7 @@
     },
     "moog-synthwave-em": {
       "peak": 0.89,
-      "rms": 0.45626279719581364,
+      "rms": 0.4321517156827581,
       "duration": 105.76281179138321,
       "channels": 2,
       "sampleRate": 44100,
@@ -266,7 +266,7 @@
     },
     "moog-funk-odyssey-am": {
       "peak": 0.89,
-      "rms": 0.48841278345844896,
+      "rms": 0.4575564385892937,
       "duration": 117.73578231292517,
       "channels": 2,
       "sampleRate": 44100,
@@ -278,7 +278,7 @@
     },
     "moog-cathedral-swells-c": {
       "peak": 0.89,
-      "rms": 0.39648496838541286,
+      "rms": 0.3937718376497967,
       "duration": 141.81850340136054,
       "channels": 2,
       "sampleRate": 44100,
@@ -289,8 +289,8 @@
       "form": "Theme & Contrast"
     },
     "moog-prog-rock-dm": {
-      "peak": 0.8899999999999999,
-      "rms": 0.4881149052613462,
+      "peak": 0.89,
+      "rms": 0.45064827984286254,
       "duration": 90.43519274376418,
       "channels": 2,
       "sampleRate": 44100,

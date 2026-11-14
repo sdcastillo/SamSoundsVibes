@@ -200,54 +200,9 @@ def _lush_finish(track: dict, mix: np.ndarray, sr: int, bar_samples: int, beat_s
 
 
 def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str, track: dict) -> None:
-    import practice_mix
+    import practice_drums
 
-    kick = synth_kick(rng)
-    snare = synth_snare(rng)
-    hat = practice_mix.synth_hat_pink(rng, SR, False)
-    open_hat = practice_mix.synth_hat_pink(rng, SR, True)
-    for bar in range(bars):
-        texture = practice_mix.texture_at_bar(track, bar)
-        hat_scale = 0.0 if texture == "sparse" else (0.55 if texture == "medium" else 1.0)
-        if hat_scale == 0.0 and feel not in ("shuffle", "rock", "pop", "funk"):
-            hat_scale = 0.35
-        if feel == "shuffle":
-            for beat in range(4):
-                base = _at(bar, beat, bar_samples, beat_samples)
-                trip = beat_samples / 3.0
-                place(mix, hat, base, pan=0.35, gain=0.20 * hat_scale)
-                place(mix, hat, base + 2.0 * trip, pan=0.4, gain=0.14 * hat_scale)
-            place(mix, kick, _at(bar, 0, bar_samples, beat_samples), gain=0.9)
-            place(mix, kick, _at(bar, 2, bar_samples, beat_samples), gain=0.72)
-            place(mix, snare, _at(bar, 1, bar_samples, beat_samples), pan=0.04, gain=0.52)
-            place(mix, snare, _at(bar, 3, bar_samples, beat_samples), pan=0.04, gain=0.52)
-        elif feel == "funk":
-            for step in range(16):
-                accent = 1.0 if step % 4 == 0 else (0.5 if step % 2 == 0 else 0.26)
-                place(mix, hat, _at(bar, step / 4.0, bar_samples, beat_samples), pan=0.4, gain=0.16 * accent)
-            for step, gain in ((0, 0.88), (6, 0.7), (10, 0.62)):
-                place(mix, kick, _at(bar, step / 4.0, bar_samples, beat_samples), gain=gain)
-            place(mix, snare, _at(bar, 1.0, bar_samples, beat_samples), pan=0.05, gain=0.5)
-            place(mix, snare, _at(bar, 3.0, bar_samples, beat_samples), pan=0.05, gain=0.5)
-            place(mix, snare, _at(bar, 3.5, bar_samples, beat_samples), pan=0.08, gain=0.16)
-        else:
-            hat_gain = (0.12 if feel == "pop" else 0.18) * hat_scale
-            for eighth in range(8):
-                accent = 1.0 if eighth % 2 == 0 else 0.62
-                place(
-                    mix,
-                    hat,
-                    _at(bar, eighth / 2.0, bar_samples, beat_samples),
-                    pan=0.38,
-                    gain=hat_gain * accent,
-                )
-            place(mix, kick, _at(bar, 0, bar_samples, beat_samples), gain=0.82)
-            place(mix, kick, _at(bar, 2, bar_samples, beat_samples), gain=0.66)
-            if feel == "rock" and bar % 2 == 1:
-                place(mix, kick, _at(bar, 1.5, bar_samples, beat_samples), gain=0.48)
-            place(mix, snare, _at(bar, 1, bar_samples, beat_samples), pan=0.04, gain=0.48)
-            place(mix, snare, _at(bar, 3, bar_samples, beat_samples), pan=0.04, gain=0.48)
-            place(mix, open_hat, _at(bar, 3.5, bar_samples, beat_samples), pan=0.32, gain=0.12 * hat_scale)
+    practice_drums.render_drums_stereo(mix, track, feel, bars, bar_samples, beat_samples, SR, rng)
 
 
 def _bass_intervals(symbol: str, bar_index: int) -> list[int]:
@@ -400,24 +355,13 @@ def _render_house(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
     chorus = 8 if bars >= 16 else bars
     bar_samples, beat, total = _timeline(float(track["bpm"]), bars, sr)
     mix = np.zeros(total)
-    crash = _noise_hit(sr, rng, 0.3, 5.0)
-    kick = _kick_lo(sr, rng)
-    hat = _noise_hit(sr, rng, 0.035, 90.0)
-    open_hat = _noise_hit(sr, rng, 0.11, 18.0)
-    clap = _clap_lo(sr, rng)
+    import practice_drums
+
+    practice_drums.render_drums_mono(mix, track, "house", bars, bar_samples, beat, sr, rng)
     for bar, symbol in enumerate(progression):
-        if bar == 0 or bar == chorus:
-            place_mono(mix, crash, _at(bar, 0, bar_samples, beat), 0.55)
         if bar == chorus - 1:
             riser = _noise_hit(sr, rng, bar_samples / sr, 3.0)
             place_mono(mix, riser, _at(bar, 0, bar_samples, beat), 0.12)
-        for step in range(4):
-            place_mono(mix, kick, _at(bar, step, bar_samples, beat), 0.95)
-            place_mono(mix, open_hat, _at(bar, step + 0.5, bar_samples, beat), 0.2)
-        for step in range(16):
-            place_mono(mix, hat, _at(bar, step / 4.0, bar_samples, beat), 0.06)
-        place_mono(mix, clap, _at(bar, 1, bar_samples, beat), 0.38)
-        place_mono(mix, clap, _at(bar, 3, bar_samples, beat), 0.38)
         bass_midi = _root_midi(symbol, 36)
         bass_n = max(1, int(beat * 0.4))
         bass = _harmonics(midi_to_hz(bass_midi), bass_n, sr, ((1, 1.0), (2, 0.4), (3, 0.12)))
@@ -459,28 +403,20 @@ def _render_hard_rock(track: dict, sr: int, rng: np.random.Generator) -> np.ndar
     progression = list(track["progression"])
     bar_samples, beat, total = _timeline(float(track["bpm"]), len(progression), sr)
     mix = np.zeros(total)
-    kick = _kick_lo(sr, rng)
-    snare = _noise_hit(sr, rng, 0.16, 16.0) + 0.4 * np.sin(
-        2.0 * np.pi * 196.0 * np.arange(int(0.16 * sr)) / sr
-    ) * np.exp(-np.arange(int(0.16 * sr)) / sr * 20.0)
-    hat = _noise_hit(sr, rng, 0.04, 75.0)
+    import practice_drums
+
+    practice_drums.render_drums_mono(mix, track, "hard-rock", len(progression), bar_samples, beat, sr, rng)
     for bar, symbol in enumerate(progression):
         for eighth in range(8):
             accent = 1.0 if eighth % 2 == 0 else 0.58
             chug_n = max(1, int(beat * 0.46))
             place_mono(mix, _power_chug(symbol, chug_n, sr), _at(bar, eighth / 2.0, bar_samples, beat), 0.62 * accent)
-            place_mono(mix, hat, _at(bar, eighth / 2.0, bar_samples, beat), 0.1 * accent)
         root_midi = 28 + (parse_chord(symbol)[0] - 4) % 12
         bass_n = max(1, int(beat * 0.42))
         bass = _harmonics(midi_to_hz(root_midi), bass_n, sr, ((1, 1.0), (2, 0.22)))
         bass *= np.exp(-np.arange(bass_n) / sr * 7.0)
         for eighth in range(8):
             place_mono(mix, bass, _at(bar, eighth / 2.0, bar_samples, beat), 0.42 if eighth % 2 == 0 else 0.24)
-        place_mono(mix, kick, _at(bar, 0, bar_samples, beat), 0.9)
-        place_mono(mix, kick, _at(bar, 2, bar_samples, beat), 0.72)
-        place_mono(mix, kick, _at(bar, 3.5, bar_samples, beat), 0.28)
-        place_mono(mix, snare, _at(bar, 1, bar_samples, beat), 0.48)
-        place_mono(mix, snare, _at(bar, 3, bar_samples, beat), 0.48)
     return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
@@ -512,6 +448,9 @@ def _render_strings(track: dict, sr: int, rng: np.random.Generator) -> np.ndarra
                 layer += level * 0.35 * _bow(midi_to_hz(midi + shift) * 0.997, note_n, sr)
         layer /= max(1.0, float(np.max(np.abs(layer))))
         place_mono(mix, layer, _at(bar, 0, bar_samples, beat), 0.8)
+    import practice_drums
+
+    practice_drums.render_drums_mono(mix, track, "strings", len(progression), bar_samples, beat, sr, rng)
     return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
@@ -529,7 +468,6 @@ def _render_bluegrass(track: dict, sr: int, rng: np.random.Generator) -> np.ndar
     progression = list(track["progression"])
     bar_samples, beat, total = _timeline(float(track["bpm"]), len(progression), sr)
     mix = np.zeros(total)
-    brush = _noise_hit(sr, rng, 0.09, 22.0)
     for bar, symbol in enumerate(progression):
         root = _root_midi(symbol, 40)
         fifth = root + 7
@@ -544,7 +482,6 @@ def _render_bluegrass(track: dict, sr: int, rng: np.random.Generator) -> np.ndar
             chuck += _pluck(midi_to_hz(midi), chuck_n, sr, 16.0)
         for beat_index in (1, 3):
             place_mono(mix, chuck, _at(bar, beat_index, bar_samples, beat), 0.28)
-            place_mono(mix, brush, _at(bar, beat_index, bar_samples, beat), 0.16)
         roll = _chord_midis(symbol, 76)
         order = [0, 1, 2, 1] if len(roll) >= 3 else [0, 1, 0, 1]
         pluck_n = max(1, int(beat * 0.42))
@@ -552,6 +489,9 @@ def _render_bluegrass(track: dict, sr: int, rng: np.random.Generator) -> np.ndar
             midi = roll[order[eighth % len(order)] % len(roll)]
             note = _pluck(midi_to_hz(midi), pluck_n, sr, 11.0)
             place_mono(mix, note, _at(bar, eighth / 2.0, bar_samples, beat), 0.22)
+    import practice_drums
+
+    practice_drums.render_drums_mono(mix, track, "bluegrass", len(progression), bar_samples, beat, sr, rng)
     return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
@@ -584,6 +524,9 @@ def _render_ambient(track: dict, sr: int, rng: np.random.Generator) -> np.ndarra
             pad += np.sin(phase) + 0.25 * np.sin(2.0 * phase)
         pad *= _swell(n)
         place_mono(mix, pad, _at(bar, 0, bar_samples, beat), 0.2)
+    import practice_drums
+
+    practice_drums.render_drums_mono(mix, track, "ambient", bars, bar_samples, beat, sr, rng)
     echoed = mix.copy()
     for delay, gain in ((0.09, 0.28), (0.17, 0.16), (0.29, 0.08)):
         shift = int(delay * sr) % max(1, len(mix))
