@@ -315,7 +315,7 @@
       el.classList.toggle("is-target", Number(el.dataset.midi) === tuner.midi);
     });
   }
-  window.AmpUI = { applyTuner: applyTuner, setOctaveDown: setOctaveDown };
+  window.AmpUI = { applyTuner: applyTuner, setOctaveDown: setOctaveDown, presetCatalog: presetCatalog };
 
   function clearLevels() {
     const peak = document.querySelector("#level-readout");
@@ -1039,6 +1039,8 @@
     api("/api/presets")
       .then(function (data) {
         presetCatalog = data.presets || [];
+        window.AmpUI.presetCatalog = presetCatalog;
+        document.dispatchEvent(new CustomEvent("practice:presets-ready"));
         if (!presetCatalog.length) {
           throw new Error("Factory preset list was empty.");
         }

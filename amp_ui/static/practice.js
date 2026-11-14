@@ -1541,6 +1541,139 @@
   initMixer();
   initLocal();
   initNeck();
+  function initFamousRiffs() {
+    var list = $("famous-riffs-list");
+    var statusEl = $("famous-riffs-status");
+    if (!list) return;
+
+    function showFamousStatus(message) {
+      if (!statusEl) return;
+      if (!message) {
+        statusEl.hidden = true;
+        statusEl.textContent = "";
+        return;
+      }
+      statusEl.hidden = false;
+      statusEl.textContent = message;
+    }
+
+    function presetNameForSlot(slot) {
+      if (!window.AmpUI || !window.AmpUI.presetCatalog) return "";
+      var catalog = window.AmpUI.presetCatalog || [];
+      var i;
+      for (i = 0; i < catalog.length; i += 1) {
+        if (Number(catalog[i].slot) === Number(slot)) return catalog[i].name || "";
+      }
+      return "";
+    }
+
+    function applyFamousPreset(slot, btn, confirmEl) {
+      var apply = window.AmpUI && window.AmpUI.loadPreset;
+      if (!apply) {
+        showFamousStatus("Preset loader not ready yet — reload the page.");
+        return;
+      }
+      apply({ slot: slot })
+        .then(function (data) {
+          var name = (data.preset && data.preset.name) || presetNameForSlot(slot);
+          if (btn) {
+            btn.classList.add("is-applied");
+            setTimeout(function () { btn.classList.remove("is-applied"); }, 1200);
+          }
+          if (confirmEl) confirmEl.textContent = "Amp set to " + name + (data && data.params ? " — ready for Start or live tweak." : ".");
+        })
+        .catch(function (err) {
+          if (confirmEl) confirmEl.textContent = "";
+          showFamousStatus(err && err.message ? err.message : "Could not load that preset.");
+        });
+    }
+
+    function renderFamousRiffs(riffs) {
+      list.textContent = "";
+      var i;
+      for (i = 0; i < riffs.length; i += 1) {
+        (function (entry) {
+          var card = document.createElement("article");
+          card.className = "famous-riff-card";
+
+          var head = document.createElement("div");
+          head.className = "famous-riff-head";
+          var title = document.createElement("p");
+          title.className = "famous-riff-title";
+          title.textContent = entry.song + " \u2014 " + entry.riff_name;
+          var artist = document.createElement("p");
+          artist.className = "famous-riff-artist";
+          artist.textContent = entry.artist + " \u00b7 preset slot " + entry.preset_slot;
+          head.appendChild(title);
+          head.appendChild(artist);
+
+          var chips = document.createElement("div");
+          chips.className = "famous-riff-chips";
+          chips.innerHTML =
+            "<span>" + entry.difficulty + "</span>" +
+            "<span>" + entry.tempo_bpm + " BPM</span>" +
+            "<span>" + entry.key + "</span>" +
+            "<span>" + (entry.tuning || "Standard E") + "</span>";
+
+          var tabWrap = document.createElement("div");
+          tabWrap.className = "famous-riff-tab-wrap";
+          var pre = document.createElement("pre");
+          pre.className = "famous-riff-tab";
+          pre.textContent = entry.tab;
+          tabWrap.appendChild(pre);
+
+          var tip = document.createElement("p");
+          tip.className = "famous-riff-tip";
+          tip.textContent = entry.tip;
+
+          var actions = document.createElement("div");
+          actions.className = "famous-riff-actions";
+          var btn = document.createElement("button");
+          btn.type = "button";
+          var presetLabel = presetNameForSlot(entry.preset_slot);
+          btn.textContent = "\uD83C\uDFB8 Switch to this FX" + (presetLabel ? " (" + presetLabel + ")" : "");
+          var confirmEl = document.createElement("span");
+          confirmEl.className = "famous-riff-confirm";
+          confirmEl.setAttribute("aria-live", "polite");
+          btn.addEventListener("click", function () {
+            showFamousStatus("");
+            applyFamousPreset(entry.preset_slot, btn, confirmEl);
+          });
+          actions.appendChild(btn);
+          actions.appendChild(confirmEl);
+
+          card.appendChild(head);
+          card.appendChild(chips);
+          card.appendChild(tabWrap);
+          card.appendChild(tip);
+          card.appendChild(actions);
+          list.appendChild(card);
+        })(riffs[i]);
+      }
+    }
+
+    fetch(practiceAsset("practice/riff_tabs.json"))
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        var riffs = (data && data.riffs) || [];
+        if (!riffs.length) {
+          showFamousStatus("No famous riffs in the catalog yet.");
+          return;
+        }
+        renderFamousRiffs(riffs);
+        document.addEventListener("practice:presets-ready", function () {
+          renderFamousRiffs(riffs);
+        });
+      })
+      .catch(function () {
+        showFamousStatus("Could not load famous riff tabs. Check your connection and reload.");
+      });
+  }
+
   initRiffs();
+  initFamousRiffs();
   loadCatalog();
 })();

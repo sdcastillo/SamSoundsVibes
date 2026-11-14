@@ -1639,6 +1639,48 @@
         "noise_gate": 0.28,
         "ir": "087 LX TDR Marshall 1.wav"
       }
+    },
+    {
+      "slot": 239,
+      "name": "Barracuda (Heart Gallop)",
+      "amp": "70s Marshall Crunch",
+      "cab": "Marshall 4",
+      "chain": "E-minor gallop \u2192 tight mids \u2192 dry room",
+      "category": "Signature",
+      "play": {
+        "wah_freq": 900.0,
+        "wah_q": 5.0,
+        "wah_mix": 0.0,
+        "autowah": 0.0,
+        "aw_sens": 0.6,
+        "aw_range": 0.7,
+        "aw_q": 5.0,
+        "aw_mix": 0.8,
+        "octave_down": 0.0,
+        "crowd_octave": 0,
+        "crowd_sustain": 0,
+        "crowd_scratch": 0.0,
+        "ir_mix": 1.0,
+        "low_cut": 145.0,
+        "high_cut": 7200.0,
+        "volume_swell": 0.0,
+        "harmonize_scale": "off",
+        "harmonize_root": 4,
+        "harmonize_mix": 0.0,
+        "volume": 0.44,
+        "chorus_mix": 0.0,
+        "phaser_mix": 0.0,
+        "drive": 24.5,
+        "bass": 0.46,
+        "mid": 0.72,
+        "treble": 0.74,
+        "presence": 0.78,
+        "delay_ms": 48.0,
+        "feedback": 0.1,
+        "mix": 0.06,
+        "noise_gate": 0.58,
+        "ir": "077 LX TDR Marshall 4.wav"
+      }
     }
   ]
 }

@@ -60,6 +60,7 @@ SIGNATURE_ORDER = [
     "Message in a Bottle (Chorus Clean)",
     "Johnny B. Goode (Chuck Berry)",
     "Beatles Abbey Road Chime",
+    "Barracuda (Heart Gallop)",
 ]
 
 QUICK_PRESETS = [
@@ -225,17 +226,17 @@ def test_phaser_changes_signal():
 def test_list_presets_signature_first():
     data = list_presets()
     rows = data["presets"]
-    assert len(rows) == 167
+    assert len(rows) == 168
     assert rows[0]["category"] == "Signature"
-    assert rows[38]["category"] == "Signature"
-    assert rows[39].get("category") is None
+    assert rows[39]["category"] == "Signature"
+    assert rows[40].get("category") is None
 
 
 def test_signature_preset_order_and_slots():
     path = Path(__file__).resolve().parents[1] / "presets" / "signature.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     presets = data["presets"]
-    assert len(presets) == 39
+    assert len(presets) == 40
     for index, row in enumerate(presets):
         assert row["slot"] == 200 + index
         assert row["name"] == SIGNATURE_ORDER[index]
@@ -354,6 +355,7 @@ def test_new_heavy_and_vintage_signature_presets_load():
         "Seek and Destroy (Metallica Heavy)",
         "Johnny B. Goode (Chuck Berry)",
         "Beatles Abbey Road Chime",
+        "Barracuda (Heart Gallop)",
     )
     for name in names:
         preset = get_preset(name=name)

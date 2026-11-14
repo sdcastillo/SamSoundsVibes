@@ -515,6 +515,118 @@
   display: none;
 }
 
+.famous-riffs {
+  margin: 20px 0 12px;
+  padding: 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(11, 31, 58, 0.55);
+}
+
+.famous-riffs h3 {
+  margin: 0 0 6px;
+  color: var(--accent);
+}
+
+.famous-riffs-status {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: #F2D06B;
+}
+
+.famous-riffs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.famous-riff-card {
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 12px;
+  padding: 12px;
+  background: #163354;
+}
+
+.famous-riff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.famous-riff-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #F7F7F7;
+}
+
+.famous-riff-artist {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #A3D9D9;
+}
+
+.famous-riff-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.famous-riff-chips span {
+  font-size: 0.78rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: #F2D06B;
+  background: rgba(11, 31, 58, 0.8);
+}
+
+.famous-riff-tab-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 8px 0 10px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  background: #0B1F3A;
+}
+
+.famous-riff-tab {
+  margin: 0;
+  font-family: "Liberation Mono", "Courier New", monospace;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: #F7F7F7;
+  white-space: pre;
+}
+
+.famous-riff-tip {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  color: #A3D9D9;
+}
+
+.famous-riff-actions button {
+  min-height: 48px;
+  min-width: min(100%, 280px);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.famous-riff-actions button.is-applied {
+  box-shadow: 0 0 0 2px #78E6FF;
+}
+
+.famous-riff-confirm {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: #78E6FF;
+}
+
 .practice-riffs {
   margin: 18px 0 8px;
   padding: 12px;
