@@ -2,7 +2,9 @@
 
 ## Crowd Fx
 
-Crowd Fx is a remote for this amp, heard in the headphones. The page is http://127.0.0.1:8790/crowd while `bash scripts/start-amp-ui.sh` is running. On an iPhone, start that same UI with `AMP_UI_HOST=0.0.0.0` and open `http://<this-machine>:8790/crowd`. The Scarlett is still the guitar input. The phone only posts `crowd_scratch`, `crowd_octave`, and `crowd_sustain`. The guitar-to-text controller stays a separate step.
+Crowd Fx is a remote for this amp, heard in the headphones. The page is http://127.0.0.1:8790/crowd while `bash scripts/start-amp-ui.sh` is running. On an iPhone, start that same UI with `AMP_UI_HOST=0.0.0.0` and open `http://<this-machine>:8790/crowd`. The Scarlett is still the guitar input. The phone only posts `crowd_scratch`, `crowd_octave`, and `crowd_sustain`.
+
+Run `bash scripts/start-amp-ui.sh`, then press Start. Start plays the headphones and starts `riff_control.py` (guitar gestures to text). Stop stops the headphones and the controller. Set `RIFF_CONTROL` if the script is not in the default paths (`~/guitar_controller/riff_control.py`, `/home/sandcastle/guitar_controller/riff_control.py`, or `../neural_guitar_controller/riff_control.py` next to this repo).
 
 The same page shows the controller's cues from ~/guitar_controller/commands.log and does not listen to the guitar itself.
 

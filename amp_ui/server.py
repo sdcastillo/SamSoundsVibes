@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Local browser UI for the guitar amp. Default bind 127.0.0.1 (override with AMP_UI_HOST)."""
 
+import atexit
 import base64
 import json
 import os
 import re
+import signal
+import subprocess
 import sys
+import threading
 import time
 import wave
 from pathlib import Path
@@ -50,6 +54,8 @@ except ImportError as error:
 
 app = FastAPI(title="SamSounds Guitar Amp")
 session = AmpSession()
+_controller_lock = threading.Lock()
+_controller_proc = None
 
 PARAM_DEFAULTS = {
     "drive": 18.0,
@@ -174,9 +180,109 @@ def api_gestures():
     return _gesture_payload()
 
 
+def _riff_control_script():
+    """First existing riff_control.py. A missing script is not an error."""
+    candidates = []
+    override = os.environ.get("RIFF_CONTROL", "").strip()
+    if override:
+        candidates.append(Path(os.path.expanduser(override)))
+    candidates.append(Path.home() / "guitar_controller" / "riff_control.py")
+    candidates.append(Path("/home/sandcastle/guitar_controller/riff_control.py"))
+    candidates.append(REPO_ROOT.parent / "neural_guitar_controller" / "riff_control.py")
+    for path in candidates:
+        try:
+            if path.is_file():
+                return path
+        except OSError:
+            continue
+    return None
+
+
+def _controller_running():
+    proc = _controller_proc
+    return proc is not None and proc.poll() is None
+
+
+def _controller_fields():
+    with _controller_lock:
+        if _controller_running():
+            return {"controller": "running", "controller_pid": _controller_proc.pid}
+        if _riff_control_script() is None:
+            return {"controller": "missing"}
+        return {"controller": "stopped"}
+
+
+def _with_controller(payload):
+    data = dict(payload)
+    data.update(_controller_fields())
+    return data
+
+
+def _spawn_controller():
+    """Start riff_control.py once. The amp has already started; this must not raise."""
+    global _controller_proc
+    try:
+        with _controller_lock:
+            if _controller_running():
+                return
+            script = _riff_control_script()
+            if script is None:
+                return
+            home = Path.home() / "guitar_controller"
+            home.mkdir(parents=True, exist_ok=True)
+            log = open(home / "riff_control.out", "a", encoding="utf-8")
+            env = os.environ.copy()
+            env["GUITAR_CONTROLLER_HOME"] = str(home)
+            _controller_proc = subprocess.Popen(
+                ["python3", str(script)],
+                cwd=str(script.parent),
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=env,
+                start_new_session=True,
+            )
+            log.close()
+    except OSError:
+        return
+
+
+def _stop_controller():
+    """SIGTERM the child this server spawned, then SIGKILL if it is still alive."""
+    global _controller_proc
+    with _controller_lock:
+        proc = _controller_proc
+        if proc is None or proc.poll() is not None:
+            _controller_proc = None
+            return
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+        _controller_proc = None
+
+
+atexit.register(_stop_controller)
+
+
+@app.on_event("shutdown")
+def _shutdown_controller():
+    _stop_controller()
+
+
 @app.get("/api/status")
 def api_status():
-    return session.status()
+    return _with_controller(session.status())
 
 
 @app.post("/api/start")
@@ -234,13 +340,15 @@ async def api_start(payload: dict):
         session.start(config)
     except (ValueError, RuntimeError) as error:
         return JSONResponse(status_code=400, content={"error": str(error)})
-    return session.status()
+    _spawn_controller()
+    return _with_controller(session.status())
 
 
 @app.post("/api/stop")
 def api_stop():
     session.stop()
-    return session.status()
+    _stop_controller()
+    return _with_controller(session.status())
 
 
 @app.post("/api/params")
@@ -251,7 +359,7 @@ async def api_params(payload: dict):
         session.apply_params(**_engine_kwargs(payload))
     except (ValueError, RuntimeError) as error:
         return JSONResponse(status_code=400, content={"error": str(error)})
-    return session.status()
+    return _with_controller(session.status())
 
 
 @app.websocket("/ws")
@@ -267,7 +375,7 @@ async def ws_control(websocket: WebSocket):
                 continue
             kind = message.get("type")
             if kind == "ping":
-                await websocket.send_json({"type": "status", **session.status()})
+                await websocket.send_json({"type": "status", **_with_controller(session.status())})
                 continue
             if kind == "params":
                 if session.running:
@@ -276,7 +384,7 @@ async def ws_control(websocket: WebSocket):
                     except (ValueError, RuntimeError) as error:
                         await websocket.send_json({"type": "error", "error": str(error)})
                         continue
-                await websocket.send_json({"type": "status", **session.status()})
+                await websocket.send_json({"type": "status", **_with_controller(session.status())})
                 continue
             await websocket.send_json({"error": f"Unknown type: {kind}"})
     except WebSocketDisconnect:
@@ -316,7 +424,7 @@ async def api_preset(payload: dict):
         "chain": preset.get("chain") or "",
         "ir": params.get("ir") or "",
     }
-    return {"preset": view, "params": params, **session.status()}
+    return {"preset": view, "params": params, **_with_controller(session.status())}
 
 
 def _clean_part_id(part_id):
