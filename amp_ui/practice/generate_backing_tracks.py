@@ -191,11 +191,21 @@ def _at(bar: int, beat: float, bar_samples: int, beat_samples: float) -> int:
     return int(round(bar * bar_samples + beat * beat_samples))
 
 
+def _lush_finish(track: dict, mix: np.ndarray, sr: int, bar_samples: int, beat_samples: float, rng: np.random.Generator) -> np.ndarray:
+    import practice_mix
+
+    stereo = mix.ndim == 2
+    _, delay_send = practice_mix.add_texture_layers(mix, track, sr, bar_samples, beat_samples, stereo, rng)
+    return practice_mix.master_practice_mix(mix, track, sr, delay_send)
+
+
 def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str) -> None:
+    import practice_mix
+
     kick = synth_kick(rng)
     snare = synth_snare(rng)
-    hat = synth_hat(rng, False)
-    open_hat = synth_hat(rng, True)
+    hat = practice_mix.synth_hat_pink(rng, SR, False)
+    open_hat = practice_mix.synth_hat_pink(rng, SR, True)
     for bar in range(bars):
         if feel == "shuffle":
             for beat in range(4):
@@ -424,7 +434,7 @@ def _render_house(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
             arp = _harmonics(midi_to_hz(arp_tones[step % len(arp_tones)]), arp_n, sr, ((1, 1.0), (2, 0.18)))
             arp *= np.exp(-np.arange(arp_n) / sr * 12.0)
             place_mono(mix, arp, _at(bar, step / 2.0, bar_samples, beat), 0.14)
-    return _finish_mono(mix, sr, 0.004, 0.018)
+    return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
 def _power_chug(symbol: str, n: int, sr: int) -> np.ndarray:
@@ -467,7 +477,7 @@ def _render_hard_rock(track: dict, sr: int, rng: np.random.Generator) -> np.ndar
         place_mono(mix, kick, _at(bar, 3.5, bar_samples, beat), 0.28)
         place_mono(mix, snare, _at(bar, 1, bar_samples, beat), 0.48)
         place_mono(mix, snare, _at(bar, 3, bar_samples, beat), 0.48)
-    return _finish_mono(mix, sr, 0.003, 0.016)
+    return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
 def _bow(freq: float, n: int, sr: int) -> np.ndarray:
@@ -486,7 +496,6 @@ def _bow(freq: float, n: int, sr: int) -> np.ndarray:
 
 
 def _render_strings(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
-    del rng
     progression = list(track["progression"])
     bar_samples, beat, total = _timeline(float(track["bpm"]), len(progression), sr)
     mix = np.zeros(total)
@@ -499,7 +508,7 @@ def _render_strings(track: dict, sr: int, rng: np.random.Generator) -> np.ndarra
                 layer += level * 0.35 * _bow(midi_to_hz(midi + shift) * 0.997, note_n, sr)
         layer /= max(1.0, float(np.max(np.abs(layer))))
         place_mono(mix, layer, _at(bar, 0, bar_samples, beat), 0.8)
-    return _finish_mono(mix, sr, 0.03, 0.05)
+    return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
 def _pluck(freq: float, n: int, sr: int, decay: float) -> np.ndarray:
@@ -539,7 +548,7 @@ def _render_bluegrass(track: dict, sr: int, rng: np.random.Generator) -> np.ndar
             midi = roll[order[eighth % len(order)] % len(roll)]
             note = _pluck(midi_to_hz(midi), pluck_n, sr, 11.0)
             place_mono(mix, note, _at(bar, eighth / 2.0, bar_samples, beat), 0.22)
-    return _finish_mono(mix, sr, 0.004, 0.02)
+    return _lush_finish(track, mix, sr, bar_samples, beat, rng)
 
 
 def _swell(n: int) -> np.ndarray:
@@ -549,7 +558,6 @@ def _swell(n: int) -> np.ndarray:
 
 
 def _render_ambient(track: dict, sr: int, rng: np.random.Generator) -> np.ndarray:
-    del rng
     progression = list(track["progression"])
     bars = len(progression)
     bar_samples, beat, total = _timeline(float(track["bpm"]), bars, sr)
@@ -576,7 +584,7 @@ def _render_ambient(track: dict, sr: int, rng: np.random.Generator) -> np.ndarra
     for delay, gain in ((0.09, 0.28), (0.17, 0.16), (0.29, 0.08)):
         shift = int(delay * sr) % max(1, len(mix))
         echoed += np.roll(mix, shift) * gain
-    return _finish_mono(echoed, sr, 0.04, 0.06)
+    return _lush_finish(track, echoed, sr, bar_samples, beat, rng)
 
 
 _STYLED = {
@@ -604,14 +612,7 @@ def render_track(track: dict) -> np.ndarray:
     _add_kit(mix, rng, bars, bar_samples, beat_samples, feel)
     _add_bass(mix, bars, progression, bar_samples, beat_samples, feel)
     _add_chords(mix, progression, bar_samples, beat_samples, feel)
-    mix = np.tanh(mix * 1.45)
-    peak = float(np.max(np.abs(mix))) if mix.size else 1.0
-    if peak > 1e-8:
-        mix *= 0.89 / peak
-    fade = int(0.012 * SR)
-    if len(mix) > fade:
-        mix[-fade:, :] *= np.linspace(1.0, 0.0, fade)[:, None]
-    return mix
+    return _lush_finish(track, mix, SR, bar_samples, beat_samples, rng)
 
 
 def encode_wav(mix: np.ndarray, sr: int) -> bytes:
@@ -668,8 +669,10 @@ def main() -> None:
         dest.write_bytes(payload)
         seconds = len(mix) / sr
         peak = float(np.max(np.abs(mix)))
+        rms = float(np.sqrt(np.mean(mix**2))) if mix.size else 0.0
+        nbytes = len(payload)
         ch = "mono" if mix.ndim == 1 else "stereo"
-        print(f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.2f}  {sr} Hz {ch}")
+        print(f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.3f}  rms {rms:.4f}  {nbytes} B  {sr} Hz {ch}")
 
 
 if __name__ == "__main__":

@@ -147,10 +147,12 @@ def _add_styled_drums(
     chorus_start: int,
     sr: int,
 ) -> None:
+    import practice_mix
+
     kick = synth_kick(rng) if sr == SR else _kick_lo(sr, rng)
     snare = synth_snare(rng)
-    hat_c = synth_hat(rng, False)
-    hat_o = synth_hat(rng, True)
+    hat_c = practice_mix.synth_hat_pink(rng, sr, False)
+    hat_o = practice_mix.synth_hat_pink(rng, sr, True)
     crash = _synth_crash(rng, sr)
     toms = (_synth_tom(rng, sr, 120.0), _synth_tom(rng, sr, 95.0), _synth_tom(rng, sr, 72.0))
     clap_fn = None
@@ -240,15 +242,10 @@ def _add_styled_drums(
             place(mix, snare, _at(bar, 3, bar_samples, beat_samples), pan=0.04, gain=0.48)
 
 
-def _finish_stereo(mix: np.ndarray, sr: int) -> np.ndarray:
-    mix = np.tanh(mix * 1.42)
-    peak = float(np.max(np.abs(mix))) if mix.size else 1.0
-    if peak > 1e-8:
-        mix *= 0.89 / peak
-    fade = int(0.014 * sr)
-    if len(mix) > fade:
-        mix[-fade:, :] *= np.linspace(1.0, 0.0, fade)[:, None]
-    return mix
+def _finish_stereo(track: dict, mix: np.ndarray, sr: int, bar_samples: int, beat_samples: float, rng: np.random.Generator) -> np.ndarray:
+    from generate_backing_tracks import _lush_finish
+
+    return _lush_finish(track, mix, sr, bar_samples, beat_samples, rng)
 
 
 def _bass_intervals(symbol: str, bar_index: int) -> list[int]:
@@ -355,7 +352,7 @@ def render_stereo_track(track: dict, rng: np.random.Generator) -> np.ndarray:
     _add_styled_drums(mix, rng, bars, bar_samples, beat_samples, feel, chorus, SR)
     _add_moog_bass(mix, bars, progression, bar_samples, beat_samples, feel, SR)
     _add_moog_layers(mix, progression, bar_samples, beat_samples, feel, chorus, SR)
-    return _finish_stereo(mix, SR)
+    return _finish_stereo(track, mix, SR, bar_samples, beat_samples, rng)
 
 
 def _render_moog_classical(track: dict, rng: np.random.Generator) -> np.ndarray:
@@ -389,7 +386,7 @@ def _render_moog_classical(track: dict, rng: np.random.Generator) -> np.ndarray:
                 arp = _moog_saw_voice(midi_to_hz(midi), arp_n, SR, 2000.0, 800.0, pulse=0.75)
                 arp *= np.exp(-np.arange(arp_n) / SR * 10.0)
                 place(mix, arp, _at(bar, step, bar_samples, beat_samples), pan=0.45 if step % 2 else -0.45, gain=0.1)
-    return _finish_stereo(mix, SR)
+    return _finish_stereo(track, mix, SR, bar_samples, beat_samples, rng)
 
 
 STEREO_FEELS = {
