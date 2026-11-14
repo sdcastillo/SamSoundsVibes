@@ -1,0 +1,444 @@
+{
+  "paradise-road": {
+    "progression": [
+      "C",
+      "G",
+      "Am",
+      "F",
+      "C",
+      "G",
+      "Am",
+      "G",
+      "F",
+      "G",
+      "Em",
+      "Am",
+      "F",
+      "G",
+      "C",
+      "G"
+    ],
+    "mode": "major",
+    "tonic": "C"
+  },
+  "a-minor-blues": {
+    "progression": [
+      "Am7",
+      "Am7",
+      "Am7",
+      "Am7",
+      "Dm7",
+      "Dm7",
+      "Am7",
+      "Am7",
+      "Em7",
+      "Dm7",
+      "Am7",
+      "Em7"
+    ],
+    "mode": "minor",
+    "tonic": "A"
+  },
+  "e-minor-rock": {
+    "progression": [
+      "Em",
+      "C",
+      "G",
+      "D",
+      "Em",
+      "Am",
+      "C",
+      "D",
+      "C",
+      "G",
+      "D",
+      "Em",
+      "Am",
+      "Bm",
+      "C",
+      "D"
+    ],
+    "mode": "minor",
+    "tonic": "E"
+  },
+  "g-major": {
+    "progression": [
+      "G",
+      "D",
+      "Em",
+      "C",
+      "G",
+      "Em",
+      "Am",
+      "D",
+      "C",
+      "G",
+      "D",
+      "Em",
+      "Am",
+      "D",
+      "G",
+      "D"
+    ],
+    "mode": "major",
+    "tonic": "G"
+  },
+  "d-dorian-funk": {
+    "progression": [
+      "Dm7",
+      "Dm7",
+      "G7",
+      "G7",
+      "Dm7",
+      "Fmaj7",
+      "Em7",
+      "G7",
+      "G7",
+      "Am7",
+      "Dm7",
+      "Dm7",
+      "Fmaj7",
+      "Em7",
+      "Dm7",
+      "G7"
+    ],
+    "mode": "dorian",
+    "tonic": "D"
+  },
+  "a-dorian-house": {
+    "progression": [
+      "Am7",
+      "Am7",
+      "G",
+      "D",
+      "Am7",
+      "Em7",
+      "G",
+      "D",
+      "Bm7",
+      "Cmaj7",
+      "D",
+      "Em7",
+      "Am7",
+      "D",
+      "G",
+      "D"
+    ],
+    "mode": "dorian",
+    "tonic": "A"
+  },
+  "e-hard-rock": {
+    "progression": [
+      "E5",
+      "E5",
+      "D5",
+      "A5",
+      "E5",
+      "D5",
+      "A5",
+      "E5",
+      "D5",
+      "A5",
+      "E5",
+      "E5",
+      "B5",
+      "D5",
+      "A5",
+      "E5"
+    ],
+    "mode": "mixolydian",
+    "tonic": "E"
+  },
+  "d-string-score": {
+    "progression": [
+      "Dm",
+      "Gm",
+      "Bb",
+      "A",
+      "Dm",
+      "Gm",
+      "Bb",
+      "A"
+    ],
+    "mode": "minor",
+    "tonic": "D"
+  },
+  "g-bluegrass": {
+    "progression": [
+      "G",
+      "C",
+      "G",
+      "G",
+      "D",
+      "C",
+      "G",
+      "D",
+      "C",
+      "G",
+      "D",
+      "G",
+      "Em",
+      "C",
+      "D",
+      "G"
+    ],
+    "mode": "major",
+    "tonic": "G"
+  },
+  "d-lydian-ambient": {
+    "progression": [
+      "D",
+      "A",
+      "E",
+      "D",
+      "F#m",
+      "A",
+      "E",
+      "D"
+    ],
+    "mode": "major",
+    "tonic": "D"
+  },
+  "moonlit-echo-piano": {
+    "progression": [
+      "C",
+      "Am",
+      "F",
+      "G",
+      "C",
+      "Am",
+      "Dm",
+      "G"
+    ],
+    "mode": "major",
+    "tonic": "C"
+  },
+  "c-gentle-evening-piano": {
+    "progression": [
+      "F",
+      "C",
+      "Dm",
+      "Bb",
+      "F",
+      "Dm",
+      "Gm",
+      "C"
+    ],
+    "mode": "major",
+    "tonic": "F"
+  },
+  "bach-prelude-d": {
+    "progression": [
+      "D",
+      "A",
+      "Bm",
+      "A",
+      "G",
+      "D",
+      "A",
+      "Bm"
+    ],
+    "mode": "major",
+    "tonic": "D"
+  },
+  "mozart-k545": {
+    "progression": [
+      "C",
+      "G",
+      "Am",
+      "G",
+      "F",
+      "C",
+      "G",
+      "Am"
+    ],
+    "mode": "major",
+    "tonic": "C"
+  },
+  "paganini-caprice-24": {
+    "progression": [
+      "Am",
+      "E",
+      "Am",
+      "E",
+      "F",
+      "E",
+      "Am",
+      "E"
+    ],
+    "mode": "minor",
+    "tonic": "A"
+  },
+  "paganini-caprice-5": {
+    "progression": [
+      "Am",
+      "Dm",
+      "E",
+      "Am",
+      "Dm",
+      "Am",
+      "E",
+      "Am"
+    ],
+    "mode": "minor",
+    "tonic": "A"
+  },
+  "chopin-nocturne-e-major": {
+    "progression": [
+      "E",
+      "C#m",
+      "A",
+      "B",
+      "E",
+      "C#m",
+      "F#m",
+      "B"
+    ],
+    "mode": "major",
+    "tonic": "E"
+  },
+  "chopin-prelude-e-minor": {
+    "progression": [
+      "Em",
+      "Am",
+      "B",
+      "Em",
+      "C",
+      "Am",
+      "B",
+      "Em"
+    ],
+    "mode": "minor",
+    "tonic": "E"
+  },
+  "debussy-clair-d-major": {
+    "progression": [
+      "D",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D"
+    ],
+    "mode": "major",
+    "tonic": "D"
+  },
+  "vivaldi-spring-e-major": {
+    "progression": [
+      "E",
+      "B",
+      "C#m",
+      "B",
+      "A",
+      "E",
+      "B",
+      "C#m"
+    ],
+    "mode": "major",
+    "tonic": "E"
+  },
+  "beethoven-moonlight-a-minor": {
+    "progression": [
+      "Am",
+      "E",
+      "Am",
+      "Dm",
+      "Am",
+      "E",
+      "F",
+      "Dm"
+    ],
+    "mode": "minor",
+    "tonic": "A"
+  },
+  "moog-synthwave-em": {
+    "progression": [
+      "Em",
+      "C",
+      "G",
+      "D",
+      "Em",
+      "Am",
+      "C",
+      "D",
+      "C",
+      "G",
+      "D",
+      "Em",
+      "Am",
+      "Bm",
+      "C",
+      "D"
+    ],
+    "mode": "minor",
+    "tonic": "E"
+  },
+  "moog-funk-odyssey-am": {
+    "progression": [
+      "Am7",
+      "D7",
+      "G",
+      "Am7",
+      "Am7",
+      "Em7",
+      "G",
+      "D",
+      "G",
+      "Am7",
+      "D7",
+      "Am7",
+      "Em7",
+      "Am7",
+      "D7",
+      "G"
+    ],
+    "mode": "dorian",
+    "tonic": "A"
+  },
+  "moog-cathedral-swells-c": {
+    "progression": [
+      "C",
+      "G",
+      "Am",
+      "F",
+      "C",
+      "Em",
+      "Am",
+      "G",
+      "F",
+      "G",
+      "Em",
+      "Am",
+      "F",
+      "C",
+      "G",
+      "C"
+    ],
+    "mode": "major",
+    "tonic": "C"
+  },
+  "moog-prog-rock-dm": {
+    "progression": [
+      "Dm",
+      "Bb",
+      "C",
+      "Dm",
+      "Gm",
+      "Bb",
+      "C",
+      "Dm",
+      "Bb",
+      "C",
+      "Dm",
+      "F",
+      "Gm",
+      "Am",
+      "Bb",
+      "C"
+    ],
+    "mode": "minor",
+    "tonic": "D"
+  }
+}

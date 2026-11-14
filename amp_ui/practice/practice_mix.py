@@ -17,11 +17,64 @@ from generate_backing_tracks import (
 )
 
 
-def chorus_start_bar(track: dict, bars: int) -> int:
+def _section_rows(track: dict) -> list[dict]:
+    rows: list[dict] = []
     for sec in track.get("sections") or []:
+        start = sec.get("startBar", sec.get("start", 0))
+        bars = sec.get("bars")
+        if bars is None:
+            end = sec.get("end", start)
+            bars = max(0, int(end) - int(start))
+        rows.append({**sec, "startBar": int(start), "bars": int(bars)})
+    return rows
+
+
+def section_at_bar(track: dict, bar: int) -> dict | None:
+    for sec in _section_rows(track):
+        if sec["startBar"] <= bar < sec["startBar"] + sec["bars"]:
+            return sec
+    return None
+
+
+def texture_at_bar(track: dict, bar: int) -> str:
+    sec = section_at_bar(track, bar)
+    if not sec:
+        return "full"
+    return str(sec.get("texture") or "full")
+
+
+def bar_gain_linear(track: dict, bar: int) -> float:
+    sec = section_at_bar(track, bar)
+    if not sec:
+        return 10 ** (-1.0 / 20.0)
+    db = float(sec.get("gainDb", 0.0))
+    name = str(sec.get("name", ""))
+    if "Development" in name or "crescendo" in str(sec.get("dynamic", "")).lower():
+        span = max(1, sec["bars"] - 1)
+        frac = (bar - sec["startBar"]) / span
+        db += frac * 2.5
+    return 10 ** (db / 20.0)
+
+
+def chorus_start_bar(track: dict, bars: int) -> int:
+    rows = _section_rows(track)
+    for sec in rows:
+        name = str(sec.get("name", "")).lower()
+        if "chorus" in name or "forte" in str(sec.get("dynamic", "")).lower():
+            return sec["startBar"]
+        if float(sec.get("gainDb", -99)) >= 2.0:
+            return sec["startBar"]
+    for sec in rows:
         if str(sec.get("name", "")).lower() == "chorus":
             return int(sec.get("start", 8))
     return min(8, bars)
+
+
+def is_loud_bar(track: dict, bar: int) -> bool:
+    sec = section_at_bar(track, bar)
+    if not sec:
+        return bar >= chorus_start_bar(track, len(track.get("progression") or []))
+    return float(sec.get("gainDb", 0)) >= 1.5 or str(sec.get("texture")) == "full"
 
 
 def pink_noise(n: int, rng: np.random.Generator) -> np.ndarray:
@@ -128,7 +181,6 @@ def add_texture_layers(
     """Pads, symphonic halo, BPM arps, sparse counter-melody. Returns (dry, delay_send)."""
     progression = list(track["progression"])
     bars = len(progression)
-    chorus = chorus_start_bar(track, bars)
     delay_send = np.zeros_like(mix)
     bpm = float(track["bpm"])
     feel = str(track.get("feel") or "pop")
@@ -136,7 +188,10 @@ def add_texture_layers(
     use_sixteenth = feel in sixteenth_feels
 
     for bar, symbol in enumerate(progression):
-        is_chorus = bar >= chorus
+        texture = texture_at_bar(track, bar)
+        is_chorus = is_loud_bar(track, bar)
+        if texture == "sparse":
+            is_chorus = False
         midis_low = _chord_midis(symbol, 52)
         pad_n = int(bar_samples * 0.97)
         if pad_n > 0:
@@ -158,7 +213,11 @@ def add_texture_layers(
 
         if feel in ("hard-rock", "bluegrass"):
             continue
+        if texture == "sparse":
+            continue
         steps = 16 if use_sixteenth else 8
+        if texture == "medium":
+            steps = max(4, steps // 2)
         arp_midis = _chord_midis(symbol, 64 if use_sixteenth else 60)
         if len(arp_midis) < 2:
             arp_midis = _chord_midis(symbol, 55)
@@ -178,6 +237,8 @@ def add_texture_layers(
                 place_mono(mix, arp, t0, g_arp * (1.08 if is_chorus else 1.0))
                 place_mono(delay_send, arp, t0, g_arp * 0.85)
 
+        if texture == "sparse":
+            continue
         if bar % 4 == 2 and feel not in ("house", "moog-classical"):
             root = _root_midi(symbol, 60)
             tones = _chord_midis(symbol, 67)
@@ -240,9 +301,7 @@ def _dotted_eighth_delay(send: np.ndarray, bpm: float, sr: int, feedback: float)
     return np.stack([_fft_convolve(send[:, ch], ir) for ch in range(send.shape[1])], axis=1)
 
 
-def _section_trim(mix: np.ndarray, sr: int, bar_samples: int, chorus_start: int, bars: int) -> None:
-    verse_db = 10 ** (-1.0 / 20.0)
-    chorus_db = 10 ** (1.5 / 20.0)
+def _section_trim(mix: np.ndarray, sr: int, bar_samples: int, track: dict, bars: int) -> None:
     fade_in_n = min(bar_samples, int(0.4 * sr))
     if fade_in_n > 0:
         ramp = np.linspace(0.72, 1.0, fade_in_n)
@@ -251,7 +310,7 @@ def _section_trim(mix: np.ndarray, sr: int, bar_samples: int, chorus_start: int,
         else:
             mix[:fade_in_n, :] *= ramp[:, None]
     for bar in range(bars):
-        g = chorus_db if bar >= chorus_start else verse_db
+        g = bar_gain_linear(track, bar)
         s0 = bar * bar_samples
         s1 = min(len(mix), s0 + bar_samples)
         if mix.ndim == 1:
@@ -308,9 +367,7 @@ def master_practice_mix(
     bpm = float(track["bpm"])
     bars = len(track["progression"])
     bar_samples = int(round(4.0 * 60.0 / bpm * sr))
-    chorus = chorus_start_bar(track, bars)
-
-    _section_trim(mix, sr, bar_samples, chorus, bars)
+    _section_trim(mix, sr, bar_samples, track, bars)
 
     rev_wet_db = -20.0 if stereo else -24.0
     rev_wet = 10 ** (rev_wet_db / 20.0)

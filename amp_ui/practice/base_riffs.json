@@ -1,0 +1,796 @@
+{
+  "_readme": "Riffs, leads, and a recommended amp tone for each backing track in tracks.json, keyed by track id. Original phrases, CC0. tab is one token per note: string (e B G D A E, high e lowercase), fret, optional techniques (hN hammer, pN pull-off, bN bend to fret N, sN or /N slide to fret N, ~ vibrato), duration (w h. h q. q e. e s; default q). Double-stops: B5+G7e. r plus a duration is a rest. | marks a bar line and must match the track's bars. tone.slot is a factory preset; overrides replace its delay, feedback, mix, drive, or cabinet IR.",
+  "version": 1,
+  "tracks": {
+    "paradise-road": {
+      "tone": {
+        "slot": 17,
+        "name": "Essex A30",
+        "overrides": {
+          "delay_ms": 319,
+          "feedback": 0.28,
+          "mix": 0.18
+        },
+        "why": "AC30 chime for the Sam Sounds ballad, through the LX TDR Marshall 2 cab IR. A half-note delay at 94 BPM (319 ms) widens the picked arpeggios without washing the vocal pocket."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Picked verse pattern",
+          "tip": "Same picked shape as Staff Lab Paradise Road: root on the A string, then open G, B string, G again. One bar per chord.",
+          "tab": "A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | D3q D2q G0q B1q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | E3q D0q G0q B1q | D3q D2q G0q B1q | E3q D0q G0q B0q | E0q E1q G0q B0q | A0q G0q A3q G0q | D3q D2q G0q B1q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Open-position hook",
+          "tip": "Land on chord tones: C on the I, G on the V, A on vi, F on the IV. Keep it singable — this is the melody under the vocal.",
+          "tab": "e0q e1q G0q rq | D0q D2q G0q rq | e0q e1q A0q rq | D2q D3q G0q rq | e0q e1q G0q rq | D0q D2q G0q rq | e0q e1q A0q rq | D2q D3q G0q rq | D2q D3q G0q rq | D0q D2q G0q rq | e0q e1q B0q rq | e0q e1q A0q rq | D2q D3q G0q rq | D0q D2q G0q rq | e0q e1q G0q rq | D0q D2q G0q rq"
+        }
+      ]
+    },
+    "a-minor-blues": {
+      "tone": {
+        "slot": 85,
+        "name": "Cold Shot",
+        "overrides": {
+          "delay_ms": 208,
+          "feedback": 0.15,
+          "mix": 0.12
+        },
+        "why": "Texas blues: a Deluxe on the vibrato channel at the edge of breakup, through the LX TDR Marshall 1 cab IR. The delay is cut to an eighth-note triplet at 96 BPM so it slaps inside the shuffle instead of smearing it."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Shuffle boogie riff",
+          "tip": "Root, flat 3, 4 on the root's string, one shape per chord. Palm-mute lightly and swing the eighths.",
+          "tab": "A0e A0e A3e A0e A5e A3e A0e re | A0e A0e A3e A0e A5e A3e A0e re | A0e A0e A3e A0e A5e A3e A0e re | A0e A0e A3e A0e A5e A3e A0e re | D0e D0e D3e D0e D5e D3e D0e re | D0e D0e D3e D0e D5e D3e D0e re | A0e A0e A3e A0e A5e A3e A0e re | A0e A0e A3e A0e A5e A3e A0e re | E0e E0e E3e E0e E5e E3e E0e re | D0e D0e D3e D0e D5e D3e D0e re | A0e A0e A3e A0e A5e A3e A0e re | E0e E3e A0e A2e E0q rq"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Texas shuffle solo",
+          "tip": "Box 1 at the 5th fret: pick the first note in each pair, then hammer or pull the rest. The G8b10 bend is the flat 5 crying up toward the 5th — support with three fingers behind the bend.",
+          "techniqueTips": [
+            {
+              "technique": "hammer-on",
+              "text": "Bars 1–2: B5h8 and G5h7 — one pick, two notes. Keep the hammer finger low so it snaps the string."
+            },
+            {
+              "technique": "bend",
+              "text": "Bar 3: G8b10 over Am7 — bend to the pitch of fret 10 (B). Release on the rest so the shuffle pocket stays open."
+            },
+            {
+              "technique": "double-stop",
+              "text": "Bar 5: B5+G7e over Dm7 — both notes are in the scale; strum lightly with the pick edge."
+            },
+            {
+              "technique": "pull-off",
+              "text": "Bar 9: e8p5p8 — trill flavor on the turnaround; pull toward the floor."
+            },
+            {
+              "technique": "slide",
+              "text": "Bar 11: B5s8 — slide into the root for the last Am7 bar before the V."
+            },
+            {
+              "technique": "vibrato",
+              "text": "Bar 12: hold G7~h on Em7 — slow wrist vibrato on the flat 7 (D)."
+            }
+          ],
+          "tab": "B5h8e B5e G5h7e G7e B8q G7q | B8e G7e D7e D5e B5e G7e B5q | G8b10~q B5q G7q B5e G7e | D7h G5e D7e D5q | B5+G7e G5e D7e D5e B5e G7e B5q | B8e G7e D7e D5e B5e G7e B5q | G7q G5q D7h | B5q G7q B5q G7q | e8p5e B8e G7q B5e G7e B5q | B5e G7e D7e D5e B5e G7e B5q | B5s8q G7q B5q G7q | G7~h rq rq"
+        }
+      ]
+    },
+    "e-minor-rock": {
+      "tone": {
+        "slot": 28,
+        "name": "Brit 2204",
+        "overrides": {
+          "delay_ms": 250,
+          "feedback": 0.2,
+          "mix": 0.12
+        },
+        "why": "A JCM800-style crunch through the LX TDR Marshall 2 cab IR: tight enough for eighth-note pedal tones, with a quiet eighth-note delay at 120 BPM."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Eighth-note pedal riff",
+          "tip": "Drive the root in straight eighths and walk up into the next chord on the last two. Downpicks only.",
+          "tab": "E0e E0e E0e E0e E0e E0e E2e E3e | A3e A3e A3e A3e A3e A3e A2e A0e | E3e E3e E3e E3e E3e E3e E5e E3e | D0e D0e D0e D0e D0e D2e D0e A2e | E0e E0e E0e E0e E0e E0e E2e E3e | A0e A0e A0e A0e A0e A0e A2e A0e | A3e A3e A3e A3e A3e A3e A2e A0e | D0e D0e D0e D0e D0e D2e D0e A2e | A3e A3e A3e A3e A3e A3e A2e A0e | E3e E3e E3e E3e E3e E3e E5e E3e | D0e D0e D0e D0e D0e D2e D0e A2e | E0e E0e E0e E0e E0e E0e E2e E3e | A0e A0e A0e A0e A0e A0e A2e A0e | B0e B0e B0e B0e B0e B0e D4e A2e | A3e A3e A3e A3e A3e A3e A2e A0e | D0e D0e D0e D0e D0e D2e D0e A2e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Melodic lead, 7th position",
+          "tip": "Each bar lands on a chord tone of its chord: E-G-B for Em, C for C, G for G, D for D.",
+          "tab": "G9q B8q e7h | e8q e7e B8e B10h | B8q. B10e B8q G9q | G7h D9q D7q | rq G9e B8e e7q e10q | e8h. e7q | B8q B10q B8e G9e G7q | G7q. G9e G7h | e8q e7e B8e B10h | B8q. B10e B8q G9q | G7h D9q D7q | rq G9e B8e e7q e10q | e8h. e7q | B8q B10q B8e G9e G7q | B10q B8q e7h | G7q D9q D7h"
+        }
+      ]
+    },
+    "g-major": {
+      "tone": {
+        "slot": 17,
+        "name": "Essex A30",
+        "overrides": {
+          "delay_ms": 417,
+          "feedback": 0.3,
+          "mix": 0.22
+        },
+        "why": "AC30 chime for open-chord pop, through the LX TDR Marshall 2 cab IR. A dotted-eighth delay at 108 BPM (417 ms) turns the arpeggios into a shimmer."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Open-chord arpeggios",
+          "tip": "Hold each chord shape and pick one string at a time so the notes ring over each other.",
+          "tab": "E3e D0e G0e B0e G0e D0e G0e B0e | D0e G2e B3e e2e B3e G2e B3e G2e | E0e D2e G0e B0e G0e D2e G0e B0e | A3e D2e G0e B1e G0e D2e G0e B1e | E3e D0e G0e B0e G0e D0e G0e B0e | E0e D2e G0e B0e G0e D2e G0e B0e | A0e D2e G0e B1e G0e D2e G0e B1e | D0e D2e G0e B3e G0e D2e G0e B3e | A3e D2e G0e B1e G0e D2e G0e B1e | E3e D0e G0e B0e G0e D0e G0e B0e | D0e G2e B3e e2e B3e G2e B3e G2e | E0e D2e G0e B0e G0e D2e G0e B0e | A0e D2e G0e B1e G0e D2e G0e B1e | D0e D2e G0e B3e G0e D2e G0e B3e | E3e D0e G0e B0e G0e D0e G0e B0e | D0e G2e B3e e2e B3e G2e B3e G2e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Pop hook with slides",
+          "tip": "Open-position G major: slides connect chord tones across the I–V–vi–IV. Let dotted-eighth delay carry notes you sustain.",
+          "techniqueTips": [
+            {
+              "technique": "slide",
+              "text": "Bar 1: G0/G2 — slide from open G to A on the G string for a vocal pickup into the G chord."
+            },
+            {
+              "technique": "hammer-on",
+              "text": "Bar 2: e0h2 over D — hammer the 2nd fret (F#) without a second pick; that's the major 3rd of D."
+            },
+            {
+              "technique": "bend",
+              "text": "Bar 3: B3b5 over Em — quarter-step feel bend toward C; stay short so you land on B for the chord."
+            },
+            {
+              "technique": "double-stop",
+              "text": "Bar 4: B1+G0q over C — 3rd and root of C; pick both strings with one stroke."
+            },
+            {
+              "technique": "pull-off",
+              "text": "Bar 6: B3p0 — pull off to open B string for a bell-like decay on D."
+            },
+            {
+              "technique": "vibrato",
+              "text": "Bar 8: G0~h — slow vibrato on the root ending the form."
+            }
+          ],
+          "tab": "G0s2q B3q B5q e3q | e0h2e B3q G2q B3q e2e | B3b5q B3e G4q B5q B3e | B1+G0q B3q B1q G0q | e3q e2e e3e B5q B3q | B3p0q e0e B3h e0e | B5q G4q B3q B5q | G7q D9q D7q rq | B1+G0q B3q B1q G0q | e0h2e B3q G2q B3q e2e | B3b5q B3e G4q B5q B3e | B1+G0q B3q B1q G0q | e8h. e7q | B8q B10q B8e G9e G7q | G0~h B1h | G7q. G9e G7h"
+        }
+      ]
+    },
+    "d-dorian-funk": {
+      "tone": {
+        "slot": 111,
+        "name": "Funky Meercat",
+        "overrides": {
+          "delay_ms": 147,
+          "feedback": 0.1,
+          "mix": 0.06
+        },
+        "why": "A clean Deluxe with the treble a little up, through the LX TDR Marshall 1 cab IR. Funk wants it dry, so the delay is a barely-there sixteenth (147 ms at 102 BPM)."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Sixteenth-note funk line",
+          "tip": "Keep your picking hand moving in sixteenths even on the rests. Short, choked notes: lift the fretting finger right after each one.",
+          "tab": "A5s rs rs A5s D3e A5s rs A3s rs A5e rq | A5s rs rs A5s D3e A5s rs A3s rs A5e rq | E3s rs rs E3s A2e E3s rs D3s rs E3e rq | E3s rs rs E3s A2e E3s rs D3s rs E3e rq | A5s rs rs A5s D3e A5s rs A3s rs A5e rq | A1s rs rs A3s D0e A3s rs A8s rs A1e rq | E0s rs rs E1s G0e E1s rs E0s rs E3e rq | E3s rs rs E3s A2e E3s rs D3s rs E3e rq | E3s rs rs E3s A2e E3s rs D3s rs E3e rq | A0s rs rs A2s A3e A2s rs E0s rs A2e rq | A5s rs rs A5s D3e A5s rs A3s rs A5e rq | A5s rs rs A5s D3e A5s rs A3s rs A5e rq | A1s rs rs A3s D0e A3s rs A8s rs A1e rq | E0s rs rs E1s G0e E1s rs E0s rs E3e rq | A5s rs rs A5s D3e A5s rs A3s rs A5e rq | E3s rs rs E3s A2e E3s rs D3s rs E3e rq"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Dorian call and response",
+          "tip": "Sixteenth-grid funk: stay muted between hits. On G7 bars, B natural is the Dorian color — hammer and slide into it, never bend it sharp.",
+          "techniqueTips": [
+            {
+              "technique": "hammer-on",
+              "text": "Bar 1: G5h7 — pick once, then hammer to the 7th fret on the same string."
+            },
+            {
+              "technique": "double-stop",
+              "text": "Bar 3: B6+G7e on G7 — 3rd and flat 7 together; short and percussive."
+            },
+            {
+              "technique": "slide",
+              "text": "Bar 5: e5s7 — slide up into the Dorian 6th over Dm7."
+            },
+            {
+              "technique": "pull-off",
+              "text": "Bar 6: B8p6p5 — descending answer on the B string; keep the picking hand in sixteenths."
+            },
+            {
+              "technique": "bend",
+              "text": "Bar 7: G7b9 over G7 — bend to the 9th fret pitch (A); release before the next stab."
+            },
+            {
+              "technique": "vibrato",
+              "text": "Bar 8: e7~q — one sustained target with wrist vibrato to fill the last G7 bar."
+            }
+          ],
+          "tab": "G5h7e B6e G7e B6e G7q B6q | B8e B6e G7q rh | B6+G7e B6e G7q B6e G7e B6q | B8h B6q rq | e5s7e e5e B6e G7q e5e B6q | B8p6e B5e D7q B6q G7q | G7b9e B6e B8e G7q B6e G7q | e7~h B8q B6q | B6+G7e B6e G7q B6e G7e B6q | e5s7e e5e B6e G7q e5e B6q | B8p6e B5e D7q B6q G7q | B8h B6q rq | e5s7e e5e B6e G7q e5e B6q | B8p6e B5e D7q B6q G7q | B8p6e B5e D7q B6q G7q | e7~h B8q B6q"
+        }
+      ]
+    },
+    "a-dorian-house": {
+      "tone": {
+        "slot": 73,
+        "name": "Open Chordus PH",
+        "overrides": {
+          "delay_ms": 357,
+          "feedback": 0.35,
+          "mix": 0.28
+        },
+        "why": "Clean and wide through the Mesa Mark IIC+ cab IR. A dotted-eighth delay at 126 BPM (357 ms) locks to the four-on-the-floor."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Offbeat octave stabs",
+          "tip": "Play only the 'and' of each beat, root then octave. Mute the string between stabs so it pumps with the kick.",
+          "tab": "re E5e re D7e re E5e re D7e | re E5e re D7e re E5e re D7e | re E3e re D5e re E3e re D5e | re A5e re G7e re A5e re G7e | re E5e re D7e re E5e re D7e | re A7e re G9e re A7e re G9e | re E3e re D5e re E3e re D5e | re A5e re G7e re A5e re G7e | re B5e re D7e re B5e re D4e | re A3e re E7e re G7e re B7e | re D5e re D4e re A7e re D7e | re E3e re G7e re B7e re E7e | re E5e re D7e re E5e re D7e | re D5e re D4e re A7e re D7e | re E3e re D5e re E3e re D5e | re A5e re G7e re A5e re G7e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Dorian hook",
+          "tip": "The F# (B string 7th fret) is the Dorian 6th. Let it hang over the Am7 bars.",
+          "tab": "e5q. e7e e8q e7q | B7h B5h | B8q. B7e B8q G7q | B7h e5h | e8q e7e e5e B5q B7q | e7h. B8q | B8q B7q B5q G7q | B7w | B7h B8h | B5q G7q B7q e7q | D7q D4q A7q D7q | e7q G7q B7q e8q | e8q e7e e5e B5q B7q | D7q D4q A7q D7q | E3q G5q B5q D7q | D7h A7h"
+        }
+      ]
+    },
+    "e-hard-rock": {
+      "tone": {
+        "slot": 83,
+        "name": "Another Thing",
+        "overrides": {
+          "delay_ms": 221,
+          "feedback": 0.18,
+          "mix": 0.12
+        },
+        "why": "A 2204-style stack through the LX TDR Marshall 2 cab IR, hot enough for open-E chugs. The delay is a short eighth at 136 BPM (221 ms), just enough to thicken leads."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Open-E chug riff",
+          "tip": "Palm-mute the open E and lift the mute for the F# and D. The D is the flat 7 that makes this Mixolydian.",
+          "tab": "E0e E0e E0e E2e E0e E0e D0e E0e | E0e E0e E0e E2e E0e E0e D0e E0e | A5e A5e A5e A5e A5e A5e A7e A5e | A0e A0e A0e A0e A0e A0e A2e A4e | E0e E0e E0e E2e E0e E0e D0e E0e | A5e A5e A5e A5e A5e A5e A7e A5e | A0e A0e A0e A0e A0e A0e A2e A4e | E0e E0e E0e E2e E0e E0e D0e E0e | A0e A0e A0e A2e A0e A0e A2e A4e | E0e E0e E0e E2e E0e E0e D0e E0e | E0e E0e E0e E2e E0e E0e D0e E0e | B0e B0e B0e B2e B0e B0e D0e B0e | A0e A0e A0e A2e A0e A0e D0e A0e | A5e A5e A5e A5e A5e A5e A7e A5e | A0e A0e A0e A0e A0e A0e A2e A4e | E0e E0e E0e E2e E0e E0e D0e E0e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Mixolydian lead, 9th position",
+          "tip": "G# (B string 9th fret) is the major 3rd. Lean on it over E, then slide to the A shape for the A bars.",
+          "tab": "G9q B9q e7q B9q | e10e e9e e7q B10q G9q | e10h B10h | B10q e9q e12q e9q | e12q. e10e e9e e7e G9q | e10q B10q G7h | B10e e9e B10e G9e B10h | G9w | B10q e9q B10q G9q | G9q B9q e7q B9q | e10e e9e e7q B10q G9q | G9q B9q e7q B9q | B12q B10q e9q B12q | A5q e10q A5q e10q | B10q e9q B10q G9q | G9w"
+        }
+      ]
+    },
+    "d-string-score": {
+      "tone": {
+        "slot": 7,
+        "name": "MK IV lead 2",
+        "overrides": {
+          "delay_ms": 625,
+          "feedback": 0.35,
+          "mix": 0.3
+        },
+        "why": "A Mesa Mark IV lead through the Mesa Mark IIC+ cab IR: smooth, singing sustain for neoclassical lines. Dotted-eighth delay at 72 BPM (625 ms)."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Arpeggio pattern",
+          "tip": "Up and back down each triad. On the A chord, C# (A string 4th fret) is the harmonic-minor leading tone.",
+          "tab": "A5e D3e D7e G7e D7e D3e A5e D3e | E3e A1e A5e D5e A5e A1e E3e A1e | A1e A5e D3e D8e D3e A5e A1e A5e | A0e A4e A7e D7e A7e A4e A0e A4e | A5e D3e D7e G7e D7e D3e A5e D3e | E3e A1e A5e D5e A5e A1e E3e A1e | A1e A5e D3e D8e D3e A5e A1e A5e | A0e A4e A7e D7e A7e A4e A0e A4e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Harmonic-minor melody",
+          "tip": "Long notes with vibrato. The last bar holds C#, which pulls back up to D when the loop restarts.",
+          "tab": "G7h B6q e5q | e6h. B8q | B6q B8e e5e e6h | e5q G6q B5h | e5q B6q G7q B6q | B8q e6q G7h | B6h. B5q | G6w"
+        }
+      ]
+    },
+    "g-bluegrass": {
+      "tone": {
+        "slot": 3,
+        "name": "Taylor LIVE",
+        "ir": "107_Dtar_slope_dread-_ir.wav",
+        "overrides": {
+          "ir_mix": 1,
+          "delay_ms": 163,
+          "feedback": 0.1,
+          "mix": 0.08
+        },
+        "why": "The acoustic preset with no amp model, swapped onto the slope-shoulder dreadnought IR for a flatpicker's boom. A faint eighth-note slap at 184 BPM (163 ms) and almost no mix."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Boom-chuck bass",
+          "tip": "Bass note on beats 1 and 3, alternating root and fifth. Strum the chord on 2 and 4 (the rests).",
+          "tab": "E3q rq D0q rq | A3q rq E3q rq | E3q rq D0q rq | E3q rq D0q rq | D0q rq A0q rq | A3q rq E3q rq | E3q rq D0q rq | D0q rq A0q rq | A3q rq E3q rq | E3q rq D0q rq | D0q rq A0q rq | E3q rq D0q rq | E0q rq E3q rq | A3q rq E3q rq | D0q rq A0q rq | E3q rq D0q rq"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Fiddle-tune break",
+          "tip": "Steady alternate picking in open position. Start slow with the metronome and speed up a few BPM at a time.",
+          "tab": "G0e G2e B0e B3e e0e B3e B0e G2e | B1e B0e B1e B3e e0e B3e B1e G2e | G0e B0e B3e e3e e2e e3e B3e B0e | G0e G2e B0e G2e G0e D4e D5q | D0e D2e D4e G0e G2e G0e D4e D2e | A3e D0e D2e D0e A3e A2e A0e A2e | E3e A0e A2e A3e D0e D2e D4e D5e | D4q D0q A0q D0q | B1e B0e B1e B3e e0e B3e B1e G2e | G0e G2e B0e B3e e0e B3e B0e G2e | D0e D2e D4e G0e G2e G0e D4e D2e | G0e G2e B0e B3e e0e B3e B0e G2e | E0e E3e G0e B0e G0e E3e G0e B0e | B1e B0e B1e B3e e0e B3e B1e G2e | D0e D2e D4e G0e G2e G0e D4e D2e | G0e G2e B0e B3e e0e B3e B0e G2e"
+        }
+      ]
+    },
+    "d-lydian-ambient": {
+      "tone": {
+        "slot": 110,
+        "name": "Dreamy Lead",
+        "overrides": {
+          "delay_ms": 703,
+          "feedback": 0.55,
+          "mix": 0.6
+        },
+        "why": "A clean Archetype with a long dotted-eighth delay at 64 BPM (703 ms) and high feedback, through the Mesa Mark IIC+ cab IR: notes bloom into the pad."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Slow chord arpeggios",
+          "tip": "One note per beat, letting every string ring. G# over E (G string 1st fret) is the Lydian color.",
+          "tab": "D0q G2q B3q e2q | A0q D2q G2q B2q | E0q A2q D2q G1q | D0q G2q B3q e2q | E2q A4q D4q G2q | A0q D2q G2q B2q | E0q A2q D2q G1q | D0q G2q B3q e2q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Floating Lydian melody",
+          "tip": "Half and whole notes. Swell into each one with the volume knob if you have one, and let the delay fill the gaps.",
+          "tab": "B3h e2h | B5h e5h | e4h. B5q | e2w | B2h e2h | B5q e4q e5h | e4h G4h | B3w"
+        }
+      ]
+    },
+    "moonlit-echo-piano": {
+      "tone": {
+        "slot": 110,
+        "name": "Dreamy Lead",
+        "overrides": {
+          "delay_ms": 592,
+          "feedback": 0.42,
+          "mix": 0.28
+        },
+        "why": "Dreamy Lead for a romantic piano loop at 76 BPM. A dotted-eighth delay (592 ms) blooms the arpeggios through the preset Mesa cab IR."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Open arpeggio",
+          "tip": "Root on beat 1, then the rest of the chord. Let each note ring into the pad.",
+          "tab": "B1q E0q G0q e0q | E0q A0q e0q B1q | A0q E1q B1q e1q | D0q G0q B0q A2q | E0q G0q e0q B1q | E0q A0q e0q B1q | A0q D0q E1q e1q | D0q G0q B0q A2q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Singing top line",
+          "tip": "Stay in open position. Land on a chord tone of the current bar and let the delay answer.",
+          "tab": "E0q G0q e0q B1q | E0q A0q e0q B1q | A0q E1q B1q e1q | D0q G0q B0q A2q | E0q G0q e0q B1q | E0q A0q e0q B1q | A0q D0q E1q e1q | D0q G0q B0q A2q"
+        }
+      ]
+    },
+    "c-gentle-evening-piano": {
+      "tone": {
+        "slot": 108,
+        "name": "Nothing Clean",
+        "overrides": {
+          "delay_ms": 429,
+          "feedback": 0.22,
+          "mix": 0.16
+        },
+        "why": "Nothing Clean for a soft evening loop at 70 BPM. An eighth-note delay (429 ms) sits under the melody through the preset Marshall cab IR."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Soft chord tones",
+          "tip": "One shape per bar. Keep the pick quiet so the clean preset stays glassy.",
+          "tab": "E1q A0q B1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | D0q E1q A1q e1q | A0q E1q B1q e1q | A0q D0q E1q e1q | D0q G0q A1q E3q | E0q G0q e0q B1q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Evening melody",
+          "tip": "Longer notes on the high strings. Bb on the A string is the color of the last bar.",
+          "tab": "A0q E1q B1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | D0q E1q A1q e1q | A0q E1q B1q e1q | A0q D0q E1q e1q | D0q G0q A1q E3q | E0q G0q e0q B1q"
+        }
+      ]
+    },
+    "bach-prelude-d": {
+      "tone": {
+        "slot": 73,
+        "name": "Open Chordus PH",
+        "ir": "106 Mesa MKIIC+ TM1.wav",
+        "overrides": {
+          "ir_mix": 1,
+          "delay_ms": 455,
+          "feedback": 0.2,
+          "mix": 0.14
+        },
+        "why": "Open Chordus PH through the Mesa Mark IIC+ cab IR for a D major prelude at 66 BPM. An eighth-note delay (455 ms) leaves the broken chords clear."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Broken-chord prelude",
+          "tip": "Continuous eighths would be the real prelude. These quarters outline the same D–A–Bm–A skeleton.",
+          "tab": "D0q A0q E2q G2q | E0q A0q e0q D2q | D0q B0q E2q A2q | E0q A0q e0q D2q | D0q G0q B0q A2q | A0q D0q E2q G2q | E0q A0q e0q D2q | D0q B0q E2q A2q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Upper voice",
+          "tip": "The top note of each bar is a chord tone. Keep the left hand in first position.",
+          "tab": "A0q D0q E2q G2q | E0q A0q e0q D2q | D0q B0q E2q A2q | E0q A0q e0q D2q | D0q G0q B0q A2q | A0q D0q E2q G2q | E0q A0q e0q D2q | D0q B0q E2q A2q"
+        }
+      ]
+    },
+    "mozart-k545": {
+      "tone": {
+        "slot": 17,
+        "name": "Essex A30",
+        "overrides": {
+          "delay_ms": 417,
+          "feedback": 0.28,
+          "mix": 0.18
+        },
+        "why": "Essex A30 for the K.545 allegro at 108 BPM. A dotted-eighth delay (417 ms) through the preset Marshall cab IR adds a little Alberti shimmer."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Alberti outline",
+          "tip": "Root, third or fifth, then back. Even quarters, light pick.",
+          "tab": "B1q E0q G0q e0q | D0q G0q B0q A2q | E0q A0q e0q B1q | D0q G0q B0q A2q | A0q E1q B1q e1q | E0q G0q e0q B1q | D0q G0q B0q A2q | E0q A0q e0q B1q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Allegro hook",
+          "tip": "Stepwise in C major. The G bars want G or B on a strong beat.",
+          "tab": "E0q G0q e0q B1q | D0q G0q B0q A2q | E0q A0q e0q B1q | D0q G0q B0q A2q | A0q E1q B1q e1q | E0q G0q e0q B1q | D0q G0q B0q A2q | E0q A0q e0q B1q"
+        }
+      ]
+    },
+    "paganini-caprice-24": {
+      "tone": {
+        "slot": 7,
+        "name": "MK IV lead 2",
+        "overrides": {
+          "delay_ms": 250,
+          "feedback": 0.22,
+          "mix": 0.16
+        },
+        "why": "MK IV lead 2 for the Caprice 24 theme at 120 BPM. An eighth-note delay (250 ms) through the preset Mesa cab IR keeps the lead tight."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Theme roots",
+          "tip": "Am and E, two bars each pair. The G# on the E string is the harmonic-minor leading tone.",
+          "tab": "A0q E0q e0q B1q | E0q B0q e0q G1q | E0q A0q e0q B1q | E0q B0q e0q G1q | A0q E1q B1q e1q | E0q B0q e0q G1q | E0q A0q e0q B1q | E0q B0q e0q G1q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Theme on top",
+          "tip": "Sing the A minor theme shape, then answer on G# over E.",
+          "tab": "E0q A0q e0q B1q | E0q B0q e0q G1q | E0q A0q e0q B1q | E0q B0q e0q G1q | A0q E1q B1q e1q | E0q B0q e0q G1q | E0q A0q e0q B1q | E0q B0q e0q G1q"
+        }
+      ]
+    },
+    "paganini-caprice-5": {
+      "tone": {
+        "slot": 7,
+        "name": "MK IV lead 2",
+        "overrides": {
+          "delay_ms": 268,
+          "feedback": 0.16,
+          "mix": 0.1
+        },
+        "why": "The same MK IV lead 2 voice, drier, for Caprice 5 at 112 BPM. An eighth-note delay (268 ms) through the preset Mesa cab IR."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Am–Dm–E outline",
+          "tip": "Four chords, one bar each. F on the E string is the third of Dm.",
+          "tab": "A0q E0q e0q B1q | A0q D0q E1q e1q | E0q B0q e0q G1q | E0q A0q e0q B1q | A0q D0q E1q e1q | E0q A0q e0q B1q | E0q B0q e0q G1q | E0q A0q e0q B1q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Caprice fragment",
+          "tip": "Stay high and even. G# only happens on the E bar.",
+          "tab": "E0q A0q e0q B1q | A0q D0q E1q e1q | E0q B0q e0q G1q | E0q A0q e0q B1q | A0q D0q E1q e1q | E0q A0q e0q B1q | E0q B0q e0q G1q | E0q A0q e0q B1q"
+        }
+      ]
+    },
+    "chopin-nocturne-e-major": {
+      "tone": {
+        "slot": 7,
+        "name": "MK IV lead 2",
+        "overrides": {
+          "drive": 12,
+          "delay_ms": 625,
+          "feedback": 0.35,
+          "mix": 0.22
+        },
+        "why": "MK IV lead 2 with the drive pulled down to 12 for a lyrical nocturne at 72 BPM. A dotted-eighth delay (625 ms) through the preset Mesa cab IR."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Nocturne changes",
+          "tip": "E, C#m, A, B. Hold the bass note and let the pad carry the bar.",
+          "tab": "E0q B0q e0q G1q | E0q e0q G1q D2q | E0q A0q e0q D2q | B0q D1q E2q A2q | E0q B0q e0q G1q | E0q e0q G1q D2q | A0q E2q G2q B2q | B0q D1q E2q A2q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Lyrical line",
+          "tip": "Slow vibrato. D# on the B string belongs only to the B bar.",
+          "tab": "E0q B0q e0q G1q | E0q e0q G1q D2q | E0q A0q e0q D2q | B0q D1q E2q A2q | E0q B0q e0q G1q | E0q e0q G1q D2q | A0q E2q G2q B2q | B0q D1q E2q A2q"
+        }
+      ]
+    },
+    "chopin-prelude-e-minor": {
+      "tone": {
+        "slot": 108,
+        "name": "Nothing Clean",
+        "ir": "102_Dtar_small_fingerstyle-_ir.wav",
+        "overrides": {
+          "ir_mix": 1,
+          "delay_ms": 577,
+          "feedback": 0.12,
+          "mix": 0.08
+        },
+        "why": "Nothing Clean on the small fingerstyle acoustic IR for the E minor prelude at 52 BPM. A quiet eighth-note delay (577 ms) stays almost dry."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Slow prelude chords",
+          "tip": "One chord per bar. D# is the leading tone into Em, not a note to hold.",
+          "tab": "E0q G0q B0q e0q | E0q A0q e0q B1q | B0q D1q E2q A2q | E0q G0q B0q e0q | E0q G0q e0q B1q | E0q A0q e0q B1q | B0q D1q E2q A2q | E0q G0q B0q e0q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Chorale top voice",
+          "tip": "Very slow. Fingerstyle, no pick attack if you can help it.",
+          "tab": "E0q G0q B0q e0q | E0q A0q e0q B1q | B0q D1q E2q A2q | E0q G0q B0q e0q | E0q G0q e0q B1q | E0q A0q e0q B1q | B0q D1q E2q A2q | E0q G0q B0q e0q"
+        }
+      ]
+    },
+    "debussy-clair-d-major": {
+      "tone": {
+        "slot": 110,
+        "name": "Dreamy Lead",
+        "overrides": {
+          "delay_ms": 750,
+          "feedback": 0.5,
+          "mix": 0.34
+        },
+        "why": "Dreamy Lead for Clair de lune at 60 BPM. A long dotted-eighth delay (750 ms) through the preset Mesa cab IR gives the impressionist bloom."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "D major bloom",
+          "tip": "Let every note overlap. The delay is doing half of the impressionist work.",
+          "tab": "D0q A0q E2q G2q | D0q G0q B0q A2q | E0q A0q e0q D2q | A0q D0q E2q G2q | D0q B0q E2q A2q | D0q G0q B0q A2q | E0q A0q e0q D2q | A0q D0q E2q G2q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Moonlight melody",
+          "tip": "Half the notes are chord tones, the rest are steps. Do not rush the 60 BPM.",
+          "tab": "A0q D0q E2q G2q | D0q G0q B0q A2q | E0q A0q e0q D2q | A0q D0q E2q G2q | D0q B0q E2q A2q | D0q G0q B0q A2q | E0q A0q e0q D2q | A0q D0q E2q G2q"
+        }
+      ]
+    },
+    "vivaldi-spring-e-major": {
+      "tone": {
+        "slot": 7,
+        "name": "MK IV lead 2",
+        "ir": "107 Mesa MKIIC+ TM 2.wav",
+        "overrides": {
+          "ir_mix": 1,
+          "delay_ms": 227,
+          "feedback": 0.18,
+          "mix": 0.12
+        },
+        "why": "MK IV lead 2 with the second Mesa cab IR for Spring at 132 BPM, a high-gain violin lead. An eighth-note delay (227 ms) keeps the allegro articulate."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Spring changes",
+          "tip": "E, B, C#m, B. Even quarters so the 132 BPM stays countable.",
+          "tab": "E0q B0q e0q G1q | B0q D1q E2q A2q | E0q e0q G1q D2q | B0q D1q E2q A2q | E0q A0q e0q D2q | E0q B0q e0q G1q | B0q D1q E2q A2q | E0q e0q G1q D2q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Violin figure",
+          "tip": "Alternate pick. G# and D# are the bright notes of E major.",
+          "tab": "E0q B0q e0q G1q | B0q D1q E2q A2q | E0q e0q G1q D2q | B0q D1q E2q A2q | E0q A0q e0q D2q | E0q B0q e0q G1q | B0q D1q E2q A2q | E0q e0q G1q D2q"
+        }
+      ]
+    },
+    "beethoven-moonlight-a-minor": {
+      "tone": {
+        "slot": 3,
+        "name": "Taylor LIVE",
+        "ir": "102_Dtar_small_fingerstyle-_ir.wav",
+        "overrides": {
+          "drive": 0,
+          "ir_mix": 1,
+          "delay_ms": 536,
+          "feedback": 0.15,
+          "mix": 0.08
+        },
+        "why": "Taylor LIVE with the drive at 0, on the small fingerstyle acoustic IR, for Moonlight at 56 BPM. No distortion, and a tiny eighth-note delay (536 ms)."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Triplet-hymn chords",
+          "tip": "The famous pattern is triplets. These quarters are the same Am–E–Am–Dm skeleton, slow enough to add the triplets yourself.",
+          "tab": "A0q E0q e0q B1q | E0q B0q e0q G1q | E0q A0q e0q B1q | A0q D0q E1q e1q | E0q A0q e0q B1q | E0q B0q e0q G1q | A0q E1q B1q e1q | A0q D0q E1q e1q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Sustained melody",
+          "tip": "One quiet note per beat. G# only on the E bar.",
+          "tab": "E0q A0q e0q B1q | E0q B0q e0q G1q | E0q A0q e0q B1q | A0q D0q E1q e1q | E0q A0q e0q B1q | E0q B0q e0q G1q | A0q E1q B1q e1q | A0q D0q E1q e1q"
+        }
+      ]
+    },
+    "moog-synthwave-em": {
+      "tone": {
+        "slot": 28,
+        "name": "Brit 2204",
+        "overrides": {
+          "delay_ms": 254,
+          "feedback": 0.35,
+          "mix": 0.22
+        },
+        "why": "Brit 2204 through the LX TDR Marshall 2 cab IR with an eighth-note delay at 118 BPM (254 ms) for neon synthwave leads."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Synthwave eighths",
+          "tip": "Palm-muted root eighths — verse is darker, chorus opens on the 5th.",
+          "tab": "E0e E0e E0e E0e E0e E0e E2e E3e | A3e A3e A3e A3e A3e A3e A2e A0e | E3e E3e E3e E3e E3e E3e E5e E3e | D0e D0e D0e D0e D0e D2e D0e A2e | E0e E0e E0e E0e E0e E0e E2e E3e | A0e A0e A0e A0e A0e A0e A2e A0e | A3e A3e A3e A3e A3e A3e A2e A0e | D0e D0e D0e D0e D0e D2e D0e A2e | A3e A3e A3e A3e A3e A3e A2e A0e | E3e E3e E3e E3e E3e E3e E5e E3e | D0e D0e D0e D0e D0e D2e D0e A2e | E0e E0e E0e E0e E0e E0e E2e E3e | A0e A0e A0e A0e A0e A0e A2e A0e | B0e B0e B0e B0e B0e B0e D4e A2e | A3e A3e A3e A3e A3e A3e A2e A0e | D0e D0e D0e D0e D0e D2e D0e A2e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Neon hook",
+          "tip": "Land on chord tones; let delay carry sustained notes in the chorus.",
+          "tab": "G9q B8q e7h | e8q e7e B8e B10h | B8q. B10e B8q G9q | G7h D9q D7q | rq G9e B8e e7q e10q | e8h. e7q | B8q B10q B8e G9e G7q | G7q. G9e G7h | e8q e7e B8e B10h | B8q. B10e B8q G9q | G7h D9q D7q | rq G9e B8e e7q e10q | e8h. e7q | B8q B10q B8e G9e G7q | B10q B8q e7h | G7q D9q D7h"
+        }
+      ]
+    },
+    "moog-funk-odyssey-am": {
+      "tone": {
+        "slot": 111,
+        "name": "Funky Meercat",
+        "overrides": {
+          "delay_ms": 142,
+          "feedback": 0.08,
+          "mix": 0.05
+        },
+        "why": "Funky Meercat through the LX TDR Marshall 1 cab IR. Sixteenth-note delay at 106 BPM (142 ms), barely wet."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Moog slap pattern",
+          "tip": "Sixteenth stabs on the ands — mute hard between hits.",
+          "tab": "re E5e re D7e re E5e re D7e | D5e D5e D5e D5e D5e D5e D7e D5e | re E3e re D5e re E3e re D5e | re E5e re D7e re E5e re D7e | re E5e re D7e re E5e re D7e | re A7e re G9e re A7e re G9e | re E3e re D5e re E3e re D5e | re A5e re G7e re A5e re G7e | re E3e re D5e re E3e re D5e | re E5e re D7e re E5e re D7e | D5e D5e D5e D5e D5e D5e D7e D5e | re E5e re D7e re E5e re D7e | re A7e re G9e re A7e re G9e | re E5e re D7e re E5e re D7e | D5e D5e D5e D5e D5e D5e D7e D5e | re E3e re D5e re E3e re D5e"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Dorian odyssey solo",
+          "tip": "F# is the Dorian 6th — feature it on D and G bars.",
+          "tab": "e5q. e7e e8q e7q | B7h B5h | B8q. B7e B8q G7q | B7h e5h | e8q e7e e5e B5q B7q | e7h. B8q | B8q B7q B5q G7q | B7w | e5q. e7e e8q e7q | B7h B5h | B8q. B7e B8q G7q | B7h e5h | e8q e7e e5e B5q B7q | e7h. B8q | D7q D4q A7q D7q | G0w"
+        }
+      ]
+    },
+    "moog-cathedral-swells-c": {
+      "tone": {
+        "slot": 110,
+        "name": "Dreamy Lead",
+        "overrides": {
+          "delay_ms": 682,
+          "feedback": 0.55,
+          "mix": 0.45
+        },
+        "why": "Dreamy Lead with a dotted-eighth delay at 88 BPM (682 ms) through the preset Mesa cab IR for cathedral swells."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Slow arpeggios",
+          "tip": "Let every note ring — the pad does the rest.",
+          "tab": "A3q E0q G0q e0q | e0q G0q B0q G0q | A0q A3q e0q A3q | A3q A2q e1q A2q | A3q E0q G0q e0q | E0q G0q B0q G0q | A0q A3q e0q A3q | e0q G0q B0q G0q | A3q A2q e1q A2q | e0q G0q B0q G0q | E0q G0q B0q G0q | A0q A3q e0q A3q | A3q A2q e1q A2q | A3q E0q G0q e0q | e0q G0q B0q G0q | A3q E0q G0q e0q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Swell melody",
+          "tip": "Half notes and longer — vibrato on sustained chord tones.",
+          "tab": "e0q e1q G0q e0q | e0q G0q B0q e0q | e0q A3q A0q e0q | A3q A2q e1q A2q | e0q e1q G0q e0q | e0q G0q B0q e0q | e0q A3q A0q e0q | e0q G0q B0q e0q | A3q A2q e1q A2q | e0q G0q B0q e0q | E0q G0q B0q e0q | e0q A3q A0q e0q | A3q A2q e1q A2q | e0q e1q G0q e0q | e0q G0q B0q e0q | e0w"
+        }
+      ]
+    },
+    "moog-prog-rock-dm": {
+      "tone": {
+        "slot": 83,
+        "name": "Another Thing",
+        "overrides": {
+          "delay_ms": 217,
+          "feedback": 0.22,
+          "mix": 0.15
+        },
+        "why": "Another Thing JCM-style stack through the LX TDR Marshall 2 cab IR. Eighth delay at 138 BPM (217 ms) for prog leads."
+      },
+      "phrases": [
+        {
+          "id": "riff",
+          "kind": "riff",
+          "title": "Prog power chugs",
+          "tip": "Downpicked roots in verse, open up in chorus.",
+          "tab": "D0q A0q E1q e1q | D0q E1q A1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | D0q G0q A1q E3q | D0q E1q A1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | D0q E1q A1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | A0q E1q B1q e1q | D0q G0q A1q E3q | E0q A0q e0q B1q | D0q E1q A1q e1q | E0q G0q e0q B1q"
+        },
+        {
+          "id": "lead",
+          "kind": "lead",
+          "title": "Prog lead",
+          "tip": "Minor 3rds and bVI color — hit Bb on the Bb bars.",
+          "tab": "A0q D0q E1q e1q | D0q E1q A1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | D0q G0q A1q E3q | D0q E1q A1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | D0q E1q A1q e1q | E0q G0q e0q B1q | A0q D0q E1q e1q | A0q E1q B1q e1q | D0q G0q A1q E3q | E0q A0q e0q B1q | D0q E1q A1q e1q | E0q G0q e0q B1q"
+        }
+      ]
+    }
+  }
+}

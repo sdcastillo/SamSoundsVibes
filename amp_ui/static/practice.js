@@ -733,7 +733,9 @@
     var i;
     for (i = 0; i < sections.length; i += 1) {
       var sec = sections[i];
-      if (barIndex >= sec.start && barIndex < sec.end) return sec.name;
+      var start = sec.startBar != null ? sec.startBar : sec.start;
+      var end = sec.end != null ? sec.end : start + (sec.bars || 0);
+      if (barIndex >= start && barIndex < end) return sec.name;
     }
     return "";
   }

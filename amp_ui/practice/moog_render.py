@@ -146,6 +146,7 @@ def _add_styled_drums(
     feel: str,
     chorus_start: int,
     sr: int,
+    track: dict | None = None,
 ) -> None:
     import practice_mix
 
@@ -163,7 +164,9 @@ def _add_styled_drums(
             place(mix, clap, _at(bar, beat, bar_samples, beat_samples), gain=0.32)
 
     for bar in range(bars):
-        is_chorus = bar >= chorus_start
+        is_chorus = practice_mix.is_loud_bar(track, bar) if track else bar >= chorus_start
+        texture = practice_mix.texture_at_bar(track, bar) if track else "full"
+        hat_scale = 0.0 if texture == "sparse" else (0.5 if texture == "medium" else 1.0)
         if bar == 0 or bar == chorus_start:
             place(mix, crash, _at(bar, 0, bar_samples, beat_samples), gain=0.42)
         if bar == chorus_start - 1 or bar == bars - 1:
@@ -174,8 +177,8 @@ def _add_styled_drums(
             for beat in range(4):
                 base = _at(bar, beat, bar_samples, beat_samples)
                 trip = beat_samples / 3.0
-                place(mix, hat_c, base, pan=0.35, gain=0.22)
-                place(mix, hat_c, base + 2.0 * trip, pan=0.4, gain=0.15)
+                place(mix, hat_c, base, pan=0.35, gain=0.22 * hat_scale)
+                place(mix, hat_c, base + 2.0 * trip, pan=0.4, gain=0.15 * hat_scale)
             place(mix, kick, _at(bar, 0, bar_samples, beat_samples), gain=0.92)
             place(mix, kick, _at(bar, 2, bar_samples, beat_samples), gain=0.75)
             place(mix, snare, _at(bar, 1, bar_samples, beat_samples), pan=0.04, gain=0.54)
@@ -183,9 +186,9 @@ def _add_styled_drums(
         elif feel == "funk" or feel == "moog-funk":
             for step in range(16):
                 accent = 1.0 if step % 4 == 0 else (0.45 if step % 2 else 0.22)
-                place(mix, hat_c, _at(bar, step / 4.0, bar_samples, beat_samples), pan=0.42, gain=0.17 * accent)
+                place(mix, hat_c, _at(bar, step / 4.0, bar_samples, beat_samples), pan=0.42, gain=0.17 * accent * hat_scale)
                 if step % 7 == 6:
-                    place(mix, hat_o, _at(bar, step / 4.0, bar_samples, beat_samples), pan=0.3, gain=0.1)
+                    place(mix, hat_o, _at(bar, step / 4.0, bar_samples, beat_samples), pan=0.3, gain=0.1 * hat_scale)
             for step, gain in ((0, 0.9), (6, 0.72), (10, 0.64), (14, 0.35)):
                 place(mix, kick, _at(bar, step / 4.0, bar_samples, beat_samples), gain=gain)
             place(mix, snare, _at(bar, 1.0, bar_samples, beat_samples), pan=0.05, gain=0.52)
@@ -194,7 +197,7 @@ def _add_styled_drums(
         elif feel == "rock" or feel == "moog-prog":
             for eighth in range(8):
                 accent = 1.0 if eighth % 2 == 0 else 0.65
-                place(mix, hat_c, _at(bar, eighth / 2.0, bar_samples, beat_samples), pan=0.38, gain=0.19 * accent)
+                place(mix, hat_c, _at(bar, eighth / 2.0, bar_samples, beat_samples), pan=0.38, gain=0.19 * accent * hat_scale)
             place(mix, kick, _at(bar, 0, bar_samples, beat_samples), gain=0.86)
             place(mix, kick, _at(bar, 2, bar_samples, beat_samples), gain=0.7)
             if is_chorus:
@@ -211,7 +214,7 @@ def _add_styled_drums(
         elif feel == "pop" or feel == "moog-synthwave":
             for eighth in range(8):
                 accent = 1.0 if eighth % 2 == 0 else 0.62
-                place(mix, hat_c, _at(bar, eighth / 2.0, bar_samples, beat_samples), pan=0.38, gain=0.14 * accent)
+                place(mix, hat_c, _at(bar, eighth / 2.0, bar_samples, beat_samples), pan=0.38, gain=0.14 * accent * hat_scale)
             place(mix, kick, _at(bar, 0, bar_samples, beat_samples), gain=0.84)
             place(mix, kick, _at(bar, 2, bar_samples, beat_samples), gain=0.68)
             place(mix, snare, _at(bar, 1, bar_samples, beat_samples), pan=0.04, gain=0.48)
@@ -219,7 +222,7 @@ def _add_styled_drums(
             if clap_fn and is_chorus:
                 clap_fn(bar, 1.0)
                 clap_fn(bar, 3.0)
-            place(mix, hat_o, _at(bar, 3.5, bar_samples, beat_samples), pan=0.32, gain=0.14)
+            place(mix, hat_o, _at(bar, 3.5, bar_samples, beat_samples), pan=0.32, gain=0.14 * hat_scale)
         elif feel == "moog-swell":
             pulse = _noise_hit(sr, rng, 0.06, 70.0)
             for beat in (0.0, 2.0):
@@ -349,7 +352,7 @@ def render_stereo_track(track: dict, rng: np.random.Generator) -> np.ndarray:
     beat_samples = bar_samples / 4.0
     chorus = _chorus_start(track, bars)
     mix = np.zeros((bar_samples * bars, 2), dtype=np.float64)
-    _add_styled_drums(mix, rng, bars, bar_samples, beat_samples, feel, chorus, SR)
+    _add_styled_drums(mix, rng, bars, bar_samples, beat_samples, feel, chorus, SR, track)
     _add_moog_bass(mix, bars, progression, bar_samples, beat_samples, feel, SR)
     _add_moog_layers(mix, progression, bar_samples, beat_samples, feel, chorus, SR)
     return _finish_stereo(track, mix, SR, bar_samples, beat_samples, rng)
@@ -363,7 +366,7 @@ def _render_moog_classical(track: dict, rng: np.random.Generator) -> np.ndarray:
     beat_samples = bar_samples / 4.0
     chorus = _chorus_start(track, bars)
     mix = np.zeros((bar_samples * bars, 2), dtype=np.float64)
-    _add_styled_drums(mix, rng, bars, bar_samples, beat_samples, "moog-classical", chorus, SR)
+    _add_styled_drums(mix, rng, bars, bar_samples, beat_samples, "moog-classical", chorus, SR, track)
     for bar, symbol in enumerate(progression):
         freqs = chord_freqs(symbol, 60)
         n = int(bar_samples * 0.98)

@@ -199,7 +199,7 @@ def _lush_finish(track: dict, mix: np.ndarray, sr: int, bar_samples: int, beat_s
     return practice_mix.master_practice_mix(mix, track, sr, delay_send)
 
 
-def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str) -> None:
+def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str, track: dict) -> None:
     import practice_mix
 
     kick = synth_kick(rng)
@@ -207,12 +207,16 @@ def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str) -> None:
     hat = practice_mix.synth_hat_pink(rng, SR, False)
     open_hat = practice_mix.synth_hat_pink(rng, SR, True)
     for bar in range(bars):
+        texture = practice_mix.texture_at_bar(track, bar)
+        hat_scale = 0.0 if texture == "sparse" else (0.55 if texture == "medium" else 1.0)
+        if hat_scale == 0.0 and feel not in ("shuffle", "rock", "pop", "funk"):
+            hat_scale = 0.35
         if feel == "shuffle":
             for beat in range(4):
                 base = _at(bar, beat, bar_samples, beat_samples)
                 trip = beat_samples / 3.0
-                place(mix, hat, base, pan=0.35, gain=0.20)
-                place(mix, hat, base + 2.0 * trip, pan=0.4, gain=0.14)
+                place(mix, hat, base, pan=0.35, gain=0.20 * hat_scale)
+                place(mix, hat, base + 2.0 * trip, pan=0.4, gain=0.14 * hat_scale)
             place(mix, kick, _at(bar, 0, bar_samples, beat_samples), gain=0.9)
             place(mix, kick, _at(bar, 2, bar_samples, beat_samples), gain=0.72)
             place(mix, snare, _at(bar, 1, bar_samples, beat_samples), pan=0.04, gain=0.52)
@@ -227,7 +231,7 @@ def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str) -> None:
             place(mix, snare, _at(bar, 3.0, bar_samples, beat_samples), pan=0.05, gain=0.5)
             place(mix, snare, _at(bar, 3.5, bar_samples, beat_samples), pan=0.08, gain=0.16)
         else:
-            hat_gain = 0.12 if feel == "pop" else 0.18
+            hat_gain = (0.12 if feel == "pop" else 0.18) * hat_scale
             for eighth in range(8):
                 accent = 1.0 if eighth % 2 == 0 else 0.62
                 place(
@@ -243,7 +247,7 @@ def _add_kit(mix, rng, bars, bar_samples, beat_samples, feel: str) -> None:
                 place(mix, kick, _at(bar, 1.5, bar_samples, beat_samples), gain=0.48)
             place(mix, snare, _at(bar, 1, bar_samples, beat_samples), pan=0.04, gain=0.48)
             place(mix, snare, _at(bar, 3, bar_samples, beat_samples), pan=0.04, gain=0.48)
-            place(mix, open_hat, _at(bar, 3.5, bar_samples, beat_samples), pan=0.32, gain=0.12)
+            place(mix, open_hat, _at(bar, 3.5, bar_samples, beat_samples), pan=0.32, gain=0.12 * hat_scale)
 
 
 def _bass_intervals(symbol: str, bar_index: int) -> list[int]:
@@ -609,7 +613,7 @@ def render_track(track: dict) -> np.ndarray:
     beat_samples = bar_samples / 4.0
     mix = np.zeros((bar_samples * bars, 2), dtype=np.float64)
     rng = np.random.default_rng(_seed(str(track["id"])))
-    _add_kit(mix, rng, bars, bar_samples, beat_samples, feel)
+    _add_kit(mix, rng, bars, bar_samples, beat_samples, feel, track)
     _add_bass(mix, bars, progression, bar_samples, beat_samples, feel)
     _add_chords(mix, progression, bar_samples, beat_samples, feel)
     return _lush_finish(track, mix, SR, bar_samples, beat_samples, rng)
@@ -643,16 +647,48 @@ def load_catalog(path: Path = CATALOG) -> dict:
         return json.load(handle)
 
 
+def _encode_mp3(wav_path: Path, mp3_path: Path, stereo: bool) -> None:
+    import subprocess
+
+    kbps = "192k" if stereo else "128k"
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(wav_path),
+        "-codec:a",
+        "libmp3lame",
+        "-b:a",
+        kbps,
+        str(mp3_path),
+    ]
+    subprocess.run(cmd, check=True)
+
+
 def main() -> None:
     import moog_render
+    import shutil
 
+    use_mp3 = bool(shutil.which("ffmpeg"))
     catalog = load_catalog()
+    report: dict = {"tracks": {}, "format": "mp3" if use_mp3 else "wav"}
+    rows = []
+    catalog_dirty = False
     for track in catalog["tracks"]:
+        print(f"rendering {track['id']}...", flush=True)
         feel = str(track.get("feel") or "pop")
-        dest = AUDIO_DIR / Path(track["file"]).name
-        ext = dest.suffix.lower()
-        if ext not in (".wav",):
-            continue
+        rel = Path(track["file"])
+        stem = rel.stem
+        if use_mp3:
+            dest = AUDIO_DIR / f"{stem}.mp3"
+            if track["file"] != f"audio/{dest.name}":
+                track["file"] = f"audio/{dest.name}"
+                catalog_dirty = True
+        else:
+            dest = AUDIO_DIR / f"{stem}.wav"
         if feel in _STYLED:
             mix = _STYLED[feel](track, SR_LO, np.random.default_rng(_seed(str(track["id"]))))
             sr = SR_LO
@@ -663,16 +699,52 @@ def main() -> None:
             mix = render_track(track)
             sr = SR
         payload = encode_wav(mix, sr)
-        if dest.exists() and dest.read_bytes() == payload:
-            print(f"{track['id']}: unchanged")
-            continue
-        dest.write_bytes(payload)
         seconds = len(mix) / sr
         peak = float(np.max(np.abs(mix)))
         rms = float(np.sqrt(np.mean(mix**2))) if mix.size else 0.0
-        nbytes = len(payload)
         ch = "mono" if mix.ndim == 1 else "stereo"
-        print(f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.3f}  rms {rms:.4f}  {nbytes} B  {sr} Hz {ch}")
+        tmp_wav = AUDIO_DIR / f".{stem}.render.wav"
+        tmp_wav.write_bytes(payload)
+        if use_mp3:
+            _encode_mp3(tmp_wav, dest, stereo=mix.ndim == 2)
+            tmp_wav.unlink(missing_ok=True)
+            old_wav = AUDIO_DIR / f"{stem}.wav"
+            old_wav.unlink(missing_ok=True)
+            nbytes = dest.stat().st_size
+            fmt = "mp3"
+        else:
+            if dest.exists() and dest.read_bytes() == payload:
+                tmp_wav.unlink(missing_ok=True)
+                print(f"{track['id']}: unchanged")
+                continue
+            dest.write_bytes(payload)
+            tmp_wav.unlink(missing_ok=True)
+            nbytes = len(payload)
+            fmt = "wav"
+        report["tracks"][track["id"]] = {
+            "peak": peak,
+            "rms": rms,
+            "duration": seconds,
+            "channels": 1 if mix.ndim == 1 else 2,
+            "sampleRate": sr,
+            "bytes": nbytes,
+            "format": fmt,
+            "bars": len(track["progression"]),
+            "bpm": track["bpm"],
+            "form": track.get("form"),
+        }
+        rows.append((track["id"], track.get("form"), len(track["progression"]), track["bpm"], seconds, fmt, nbytes, peak, rms))
+        print(
+            f"{track['id']}: {dest.name}  {seconds:.2f}s  peak {peak:.3f}  rms {rms:.4f}  {nbytes} B  {sr} Hz {ch}  {fmt}"
+        )
+    report_path = AUDIO_DIR / "render_report.json"
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if catalog_dirty:
+        catalog_path = CATALOG
+        catalog_path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    print(f"\n{'track':<28} {'form':<18} {'bars':>4} {'bpm':>4} {'dur':>7} {'fmt':>4} {'bytes':>8} {'peak':>6} {'rms':>6}")
+    for row in rows:
+        print(f"{row[0]:<28} {str(row[1] or ''):<18} {row[2]:>4} {row[3]:>4} {row[4]:>7.2f} {row[5]:>4} {row[6]:>8} {row[7]:>6.3f} {row[8]:>6.4f}")
 
 
 if __name__ == "__main__":

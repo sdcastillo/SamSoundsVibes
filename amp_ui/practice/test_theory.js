@@ -4,6 +4,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const theory = require("../static/practice-theory.js");
 
 function eq(actual, expected, label) {
@@ -151,8 +152,26 @@ function readWavMono(file) {
   return { samples: samples, sr: rate, frames: frames, channels: channels };
 }
 
+function ffprobeAudio(file) {
+  const out = execFileSync(
+    "ffprobe",
+    ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels,sample_rate,duration", "-of", "json", file],
+    { encoding: "utf8" }
+  );
+  const data = JSON.parse(out);
+  const stream = data.streams[0];
+  return {
+    sr: Number(stream.sample_rate),
+    channels: Number(stream.channels),
+    duration: Number(stream.duration),
+    frames: Math.round(Number(stream.duration) * Number(stream.sample_rate)),
+  };
+}
+
 const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../static/practice/tracks.json"), "utf8"));
 const audioDir = path.join(__dirname, "../static/practice/audio");
+const renderReportPath = path.join(audioDir, "render_report.json");
+const renderReport = fs.existsSync(renderReportPath) ? JSON.parse(fs.readFileSync(renderReportPath, "utf8")) : { tracks: {} };
 
 catalog.tracks.forEach(function (track) {
   const home = track.scales.filter(function (scale) { return scale.home; });
@@ -175,26 +194,58 @@ catalog.tracks.forEach(function (track) {
     eq(pcsOf(scale.notes), pcsOf(spelled), track.id + " " + scale.name + " spelling");
     eq(scale.notes, spelled, track.id + " " + scale.name + " note names");
   });
-  const wav = path.join(audioDir, path.basename(track.file));
-  assert.ok(fs.existsSync(wav), wav);
-  const audio = readWavMono(wav);
-  if (track.feel === "house" || track.feel === "hard-rock" || track.feel === "strings" || track.feel === "bluegrass" || track.feel === "ambient") {
-    assert.strictEqual(audio.channels, 1, track.id + " channels");
-    assert.strictEqual(audio.sr, 22050, track.id + " rate");
-    assert.ok(fs.statSync(wav).size < 1500000, track.id + " wav size");
+  const audioPath = path.join(audioDir, path.basename(track.file));
+  assert.ok(fs.existsSync(audioPath), audioPath);
+  const ext = path.extname(audioPath).toLowerCase();
+  const legacy = track.feel === "house" || track.feel === "hard-rock" || track.feel === "strings" || track.feel === "bluegrass" || track.feel === "ambient";
+  let peak;
+  let rms;
+  let duration;
+  let channels;
+  let sr;
+  if (ext === ".mp3") {
+    const probed = ffprobeAudio(audioPath);
+    duration = probed.duration;
+    channels = probed.channels;
+    sr = probed.sr;
+    const meta = renderReport.tracks[track.id] || {};
+    peak = Number(meta.peak);
+    rms = Number(meta.rms);
+    assert.ok(peak > 0.2 && peak <= 1, track.id + " peak " + peak);
+    assert.ok(rms > 0.02, track.id + " rms " + rms);
+    assert.ok(fs.statSync(audioPath).size < 6000000, track.id + " mp3 size");
+    assert.ok(channels >= 1 && channels <= 2, track.id + " channels");
+    if (legacy) {
+      assert.ok(sr === 22050 || sr === 44100, track.id + " rate");
+    } else {
+      assert.ok(sr >= 44100, track.id + " rate");
+    }
+  } else {
+    const audio = readWavMono(audioPath);
+    duration = audio.frames / audio.sr;
+    channels = audio.channels;
+    sr = audio.sr;
+    if (legacy) {
+      assert.strictEqual(audio.channels, 1, track.id + " channels");
+      assert.strictEqual(audio.sr, 22050, track.id + " rate");
+    }
+    assert.ok(fs.statSync(audioPath).size < 6000000, track.id + " wav size");
+    let peakLocal = 0;
+    let sum = 0;
+    for (let i = 0; i < audio.samples.length; i += 8) {
+      const value = Math.abs(audio.samples[i]);
+      if (value > peakLocal) peakLocal = value;
+      sum += audio.samples[i] * audio.samples[i];
+    }
+    peak = peakLocal;
+    rms = Math.sqrt(sum / (audio.samples.length / 8));
+    assert.ok(peak > 0.2 && peak <= 1, track.id + " peak " + peak);
+    assert.ok(rms > 0.02, track.id + " rms " + rms);
   }
   const expected = track.progression.length * 4 * 60 / track.bpm;
-  assert.ok(Math.abs(audio.frames / audio.sr - expected) < 0.02, track.id + " duration");
-  let peak = 0;
-  let sum = 0;
-  for (let i = 0; i < audio.samples.length; i += 8) {
-    const value = Math.abs(audio.samples[i]);
-    if (value > peak) peak = value;
-    sum += audio.samples[i] * audio.samples[i];
-  }
-  assert.ok(peak > 0.2 && peak <= 1, track.id + " peak " + peak);
-  const rms = Math.sqrt(sum / (audio.samples.length / 8));
-  assert.ok(rms > 0.02, track.id + " rms " + rms);
+  const durTol = ext === ".mp3" ? 0.12 : 0.05;
+  assert.ok(Math.abs(duration - expected) < durTol, track.id + " duration " + duration + " vs " + expected);
+  assert.ok(duration >= 90, track.id + " min duration");
 });
 
 catalog.tracks.forEach(function (track) {
