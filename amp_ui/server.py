@@ -86,6 +86,10 @@ PARAM_DEFAULTS = {
     "crowd_sustain": 0,
     "crowd_octave": 0,
     "volume_swell": 0.0,
+    "noise_gate": 0.25,
+    "harmonize_scale": "off",
+    "harmonize_root": 4,
+    "harmonize_mix": 0.0,
 }
 
 
@@ -103,6 +107,10 @@ def _engine_kwargs(payload, fill_defaults=False):
             params[key] = int(round(float(raw)))
         elif key == "crowd_sustain":
             params[key] = 1 if float(raw) >= 0.5 else 0
+        elif key == "harmonize_scale":
+            params[key] = str(raw).strip().lower()
+        elif key == "harmonize_root":
+            params[key] = int(round(float(raw)))
         else:
             params[key] = float(raw)
     if fill_defaults or payload.get("ir") is not None:
@@ -477,6 +485,10 @@ async def api_start(payload: dict):
             crowd_octave=config["crowd_octave"],
             crowd_sustain=config["crowd_sustain"],
             volume_swell=config.get("volume_swell", 0.0),
+            noise_gate=config.get("noise_gate", 0.25),
+            harmonize_scale=config.get("harmonize_scale", "off"),
+            harmonize_root=config.get("harmonize_root", 4),
+            harmonize_mix=config.get("harmonize_mix", 0.0),
         )
         session.start(config)
     except (ValueError, RuntimeError) as error:

@@ -143,6 +143,21 @@ body { background: #0B1F3A; color: #F7F7F7; }
   background: #F7F7F7; color: #111111; border: 1px solid #0B1F3A;
 }
 .presets select option { background: #F7F7F7; color: #111111; }
+.preset-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.preset-quick-bar .preset-quick { font-size: 0.82rem; }
+.arrow-preset-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+}
+.preset-nav button { min-width: 6.5rem; }
 
 /* Slider base */
 .tone-cards input[type="range"], .play-strip input[type="range"] {

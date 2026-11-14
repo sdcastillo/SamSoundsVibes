@@ -17,6 +17,14 @@ import wave
 import numpy as np
 import sounddevice as sd
 
+SCALES = {
+    "major_pentatonic": [0, 2, 4, 7, 9],
+    "minor_pentatonic": [0, 3, 5, 7, 10],
+    "major": [0, 2, 4, 5, 7, 9, 11],
+    "minor": [0, 2, 3, 5, 7, 8, 10],
+}
+HARMONIZE_SCALES = frozenset((*SCALES.keys(), "off"))
+
 
 def refresh_portaudio():
     """Re-scan PortAudio devices (USB replug / PipeWire grabbing hw after reboot)."""
@@ -1145,6 +1153,10 @@ class FastAmp:
         crowd_octave=0,
         crowd_sustain=0,
         volume_swell=0.0,
+        noise_gate=0.25,
+        harmonize_scale="off",
+        harmonize_root=4,
+        harmonize_mix=0.0,
     ):
         self.rate = rate
         self.drive = drive
@@ -1173,6 +1185,12 @@ class FastAmp:
         self.crowd_octave = int(np.clip(int(round(float(crowd_octave or 0))), 0, 4))
         self.crowd_sustain = 1 if float(crowd_sustain or 0) >= 0.5 else 0
         self.volume_swell = float(np.clip(float(volume_swell or 0.0), 0.0, 1.0))
+        self.noise_gate = float(np.clip(float(noise_gate if noise_gate is not None else 0.25), 0.0, 1.0))
+        self.harmonize_scale = str(harmonize_scale or "off").strip().lower()
+        if self.harmonize_scale not in HARMONIZE_SCALES:
+            self.harmonize_scale = "off"
+        self.harmonize_root = int(np.clip(int(harmonize_root if harmonize_root is not None else 4), 0, 11))
+        self.harmonize_mix = float(np.clip(float(harmonize_mix or 0.0), 0.0, 1.0))
         self._swell_progress = 1.0
         self._swell_env = np.float32(0.0)
         self._swell_prev_env = np.float32(0.0)
@@ -1214,6 +1232,18 @@ class FastAmp:
         self._crowd_sus_env = np.float32(0.0)
         self._crowd_pitch_buf = np.zeros(2048, dtype=np.float32)
         self._crowd_pitch_fill = 0
+        self._harm_buf = np.zeros(2048, dtype=np.float32)
+        self._harm_fill = 0
+        self._harm_wait = 0
+        self._harm_period = 0
+        self._harm_shift = 12
+        harm_n = max(64, int(round(self.rate * 0.086)))
+        self._harm_ring = np.zeros(harm_n, dtype=np.float32)
+        self._harm_write = 0
+        self._harm_read_a = 0.0
+        self._harm_read_b = 0.0
+        self._harm_grain = max(16, int(round(self.rate * 0.036)))
+        self._harm_hann = np.hanning(self._harm_grain).astype(np.float32)
         # LASER sustain state. Every buffer here is allocated once; the audio
         # path only writes into them, so a block never pays for a big alloc.
         self._laser_cap = np.zeros(max(16, int(self.rate * 0.25)), dtype=np.float32)
@@ -1391,6 +1421,15 @@ class FastAmp:
             self.crowd_sustain = 1 if float(kwargs["crowd_sustain"]) >= 0.5 else 0
         if "volume_swell" in kwargs and kwargs["volume_swell"] is not None:
             self.volume_swell = float(np.clip(float(kwargs["volume_swell"]), 0.0, 1.0))
+        if "noise_gate" in kwargs and kwargs["noise_gate"] is not None:
+            self.noise_gate = float(np.clip(float(kwargs["noise_gate"]), 0.0, 1.0))
+        if "harmonize_scale" in kwargs and kwargs["harmonize_scale"] is not None:
+            scale = str(kwargs["harmonize_scale"]).strip().lower()
+            self.harmonize_scale = scale if scale in HARMONIZE_SCALES else "off"
+        if "harmonize_root" in kwargs and kwargs["harmonize_root"] is not None:
+            self.harmonize_root = int(np.clip(int(kwargs["harmonize_root"]), 0, 11))
+        if "harmonize_mix" in kwargs and kwargs["harmonize_mix"] is not None:
+            self.harmonize_mix = float(np.clip(float(kwargs["harmonize_mix"]), 0.0, 1.0))
 
     def params_snapshot(self):
         return {
@@ -1421,7 +1460,128 @@ class FastAmp:
             "crowd_octave": int(self.crowd_octave),
             "crowd_sustain": int(self.crowd_sustain),
             "volume_swell": float(self.volume_swell),
+            "noise_gate": float(self.noise_gate),
+            "harmonize_scale": str(self.harmonize_scale),
+            "harmonize_root": int(self.harmonize_root),
+            "harmonize_mix": float(self.harmonize_mix),
         }
+
+    def _gate_threshold(self):
+        ng = float(self.noise_gate)
+        return np.float32(0.004 + 0.076 * (ng**1.5))
+
+    def _laser_hiss_floor(self):
+        if self.noise_gate <= 1e-4:
+            return np.float32(0.04)
+        return np.float32(max(0.04, float(self._gate_threshold()) * 1.4))
+
+    def _apply_noise_gate(self, source):
+        if self.noise_gate <= 1e-4 or os.environ.get("AMP_GATE_OFF") == "1":
+            peak = float(np.max(np.abs(source))) if source.size else 0.0
+            self.meters["gate"] = max(float(self.meters["gate"]) * 0.85, peak)
+            return source
+        thresh = float(self._gate_threshold())
+        knee_hi = thresh + max(0.012, thresh * 0.8)
+        floor = thresh * 0.85
+        attack = 0.9
+        release = 0.04
+        env = float(self.gate)
+        out = np.empty_like(source)
+        for i, x in enumerate(source):
+            peak = abs(float(x))
+            coeff = attack if peak > env else release
+            env = env + (peak - env) * coeff
+            if env <= floor:
+                gain = 0.0
+            elif env <= knee_hi:
+                gain = (env - floor) / max(knee_hi - floor, 1e-9)
+            else:
+                gain = 1.0
+            out[i] = np.float32(float(x) * gain)
+        self.gate = np.float32(env)
+        self.meters["gate"] = env
+        return out
+
+    def _harm_shift_semitones(self, midi_note):
+        scale = SCALES.get(self.harmonize_scale)
+        if not scale:
+            return 12
+        root = int(self.harmonize_root) % 12
+        rel = (int(midi_note) - root) % 12
+        best_i = 0
+        best_d = 99
+        for i, deg in enumerate(scale):
+            d = min((rel - deg) % 12, (deg - rel) % 12)
+            if d < best_d:
+                best_d = d
+                best_i = i
+        steps = 1 if len(scale) <= 5 else 2
+        target_deg = scale[(best_i + steps) % len(scale)]
+        shift = 12 + ((target_deg - rel) % 12)
+        if shift < 12:
+            shift += 12
+        return int(np.clip(shift, 12, 20))
+
+    def _apply_harmonizer(self, source):
+        mix = float(self.harmonize_mix)
+        if self.harmonize_scale == "off" or mix <= 1e-4 or source.size == 0:
+            return source
+        buf = self._harm_buf
+        count = int(source.shape[0])
+        if count >= buf.size:
+            buf[:] = source[-buf.size :]
+            self._harm_fill = buf.size
+        elif count:
+            buf[:-count] = buf[count:]
+            buf[-count:] = source
+            self._harm_fill = min(buf.size, self._harm_fill + count)
+        self._harm_wait += count
+        if self._harm_wait >= 1024 and self._harm_fill >= 512:
+            self._harm_wait = 0
+            period = self._crowd_period(buf[-self._harm_fill :])
+            if period:
+                self._harm_period = int(period)
+                freq = float(self.rate) / float(period)
+                if freq > 20.0:
+                    midi = 69.0 + 12.0 * np.log2(freq / 440.0)
+                    self._harm_shift = self._harm_shift_semitones(int(round(midi)))
+        ratio = 2.0 ** (float(self._harm_shift) / 12.0)
+        ring = self._harm_ring
+        n = int(ring.shape[0])
+        grain = int(self._harm_grain)
+        hann = self._harm_hann
+        write = int(self._harm_write)
+        read_a = float(self._harm_read_a)
+        read_b = float(self._harm_read_b)
+        phase_b = float(grain) * 0.5
+        harmony = np.empty_like(source)
+        for i, x in enumerate(source):
+            ring[write % n] = x
+            write += 1
+            ia = int(read_a) % n
+            ib = int(read_b) % n
+            fa = np.float32(read_a - np.floor(read_a))
+            fb = np.float32(read_b - np.floor(read_b))
+            sa = ring[ia] * (np.float32(1.0) - fa) + ring[(ia + 1) % n] * fa
+            sb = ring[ib] * (np.float32(1.0) - fb) + ring[(ib + 1) % n] * fb
+            ga = int(read_a) % grain
+            gb = int(read_b) % grain
+            wa = hann[ga] if ga < hann.size else np.float32(1.0)
+            wb = hann[gb] if gb < hann.size else np.float32(1.0)
+            wsum = float(wa) + float(wb) + 1e-9
+            harmony[i] = (sa * wa + sb * wb) / np.float32(wsum)
+            read_a += ratio
+            read_b += ratio
+            if read_a >= write:
+                read_a = float(write - grain)
+            if read_b >= write:
+                read_b = float(write - grain) - phase_b
+        self._harm_write = write
+        self._harm_read_a = read_a
+        self._harm_read_b = read_b
+        dry_gain = np.float32(1.0 - mix * 0.45)
+        wet_gain = np.float32(mix * 0.95)
+        return (dry_gain * source + wet_gain * harmony).astype(np.float32, copy=False)
 
     def _cab_nfft(self, frames, kernel_len):
         need = int(frames) + int(kernel_len) - 1
@@ -1561,16 +1721,23 @@ class FastAmp:
             # waveform's peaks stage by stage; a soft knee keeps each fold
             # bounded, and the tracking bandpass below strips the harmonics
             # the knee adds before they can intermodulate on the next fold.
-            wet = (np.float32(0.45) * np.tanh(wet / np.float32(0.45))).astype(np.float32, copy=False)
+            clip_ceiling = np.float32(0.55 if int(octaves) >= 1 else 0.45)
+            wet = (clip_ceiling * np.tanh(wet / clip_ceiling)).astype(np.float32, copy=False)
             if period:
                 target = (float(self.rate) / float(period)) * float(2 ** (stage + 1))
                 if target < float(self.rate) * 0.42:
-                    wet = self._octup_track(wet, stage, target, self._octup_track_gain(target))
-        wet_gain = np.float32(0.75)
-        dry_gain = np.float32(0.25)
+                    wet = self._octup_track(
+                        wet, stage, target, self._octup_track_gain(target, int(octaves) >= 1)
+                    )
+        if int(octaves) >= 1:
+            wet_gain = np.float32(1.15)
+            dry_gain = np.float32(0.08)
+        else:
+            wet_gain = np.float32(0.75)
+            dry_gain = np.float32(0.25)
         return (dry_gain * source + wet_gain * wet).astype(np.float32, copy=False)
 
-    def _octup_track_gain(self, freq):
+    def _octup_track_gain(self, freq, loud_octave=False):
         """Inverse of the tracking bandpass magnitude at its centre, capped."""
         rate = float(self.rate)
         omega = 2.0 * np.pi * float(freq) / rate
@@ -1580,7 +1747,8 @@ class FastAmp:
         hp_a = float(np.exp(-2.0 * np.pi * max(0.55 * freq, 20.0) / rate))
         hp_mag = hp_a * np.sqrt(2.0 - 2.0 * cos_w) / np.sqrt(max(1e-9, 1.0 + hp_a * hp_a - 2.0 * hp_a * cos_w))
         mag = float(lp_mag) ** 2 * float(hp_mag)
-        return np.float32(min(4.0, 1.0 / max(mag, 0.2)))
+        cap = 5.0 if loud_octave else 4.0
+        return np.float32(min(cap, 1.0 / max(mag, 0.2)))
 
     def _octup_track(self, block, stage, freq, gain):
         """Mild bandpass around one fold's new fundamental (2xLP + 1xHP, one-pole sections)."""
@@ -1929,8 +2097,9 @@ class FastAmp:
         self._push_crowd_pitch(source)
         self._laser_push_capture(source)
         peak = np.float32(np.max(np.abs(source))) if source.size else np.float32(0.0)
+        hiss = self._laser_hiss_floor()
         env = self._crowd_sus_env
-        attack = bool(peak > np.float32(0.045) and peak > env * np.float32(2.4) and (peak - env) > np.float32(0.03))
+        attack = bool(peak > hiss and peak > env * np.float32(2.4) and (peak - env) > np.float32(0.03))
         env = env * np.float32(0.92) + peak * np.float32(0.08)
         self._crowd_sus_env = _ftz(env)
         # Pitch checks run every ~1024 input samples, not per block/FFT.
@@ -1947,14 +2116,14 @@ class FastAmp:
             # Only a sounding input can be a new note. A decaying tail cut to
             # silence makes the period estimate jump spuriously, and that
             # must never recapture (the old code froze silence that way).
-            if period_now and frozen and peak > np.float32(0.035):
+            if period_now and frozen and peak > hiss:
                 semitones = abs(float(np.log2(float(period_now) / float(frozen))))
                 if semitones > (1.0 / 12.0):
                     self._laser_pitch_confirm += 1
                     pitch_jump = self._laser_pitch_confirm >= 2
                 else:
                     self._laser_pitch_confirm = 0
-            elif peak <= np.float32(0.035):
+            elif peak <= hiss:
                 self._laser_pitch_confirm = 0
             if attack or pitch_jump:
                 self._laser_start_capture(with_outfade=True)
@@ -1962,7 +2131,7 @@ class FastAmp:
                 return self._laser_held_block(source)
         # Capture: keep the dry note (crossfading any old held note out over
         # ~15 ms) until the new note has sounded long enough to freeze.
-        if peak > np.float32(0.04):
+        if peak > hiss:
             self._laser_loud += int(source.shape[0])
         else:
             self._laser_loud = 0
@@ -2400,6 +2569,10 @@ class FastAmp:
         (tanh of 3.5x) was nearly a square wave. Those harmonics folded back
         and sounded like static on some frets.
         """
+        if self.noise_gate > 1e-4 and source.size:
+            peak = float(np.max(np.abs(source)))
+            if peak <= float(self._laser_hiss_floor()):
+                return source
         factor = _OS_FACTOR
         kernel = _OS_KERNEL
         up = np.zeros(int(source.shape[0]) * factor, dtype=np.float32)
@@ -2454,18 +2627,13 @@ class FastAmp:
             pad = np.pad(source, (63, 0), mode="edge")
             low = np.convolve(pad, np.full(64, kernel, dtype=np.float32), mode="valid")
             source = source - low
-        peak = np.float32(np.max(np.abs(source)))
-        coeff = np.float32(0.9 if peak > self.gate else 0.06)
-        self.gate += (peak - self.gate) * coeff
-        self.meters["gate"] = float(self.gate)
-        if os.environ.get("AMP_GATE_OFF") != "1":
-            # Slightly gentler open so quiet notes are less chopped (Warmath / clean DI).
-            source = source * np.clip((self.gate - np.float32(0.015)) / np.float32(0.04), 0.0, 1.0)
+        source = self._apply_noise_gate(source)
         source = self._apply_volume_swell(source)
         # Sub-octave divider (-1 octave) so a regular guitar can track bass parts.
         source = self._apply_octave_down(source)
         # Crowd Fx rides the same headphone path: octave folds, record scratch, then a held note.
         source = self._apply_crowd(source)
+        source = self._apply_harmonizer(source)
         # Manual wah, then envelope Wah Wah, both before drive.
         source = self._apply_wah(source)
         source = self._apply_autowah(source)
@@ -3077,6 +3245,10 @@ def validate_params(
     crowd_octave=None,
     crowd_sustain=None,
     volume_swell=None,
+    noise_gate=None,
+    harmonize_scale=None,
+    harmonize_root=None,
+    harmonize_mix=None,
 ):
     if not 0.0 <= feedback <= 0.9 or not 0.0 <= mix <= 1.0 or not 0.0 <= volume <= 4.0:
         raise ValueError("feedback must be 0-0.9; mix must be 0-1; volume must be 0-4")
@@ -3116,6 +3288,18 @@ def validate_params(
         raise ValueError("crowd_sustain must be 0 or 1")
     if volume_swell is not None and not 0.0 <= float(volume_swell) <= 1.0:
         raise ValueError("volume_swell must be 0-1")
+    if noise_gate is not None and not 0.0 <= float(noise_gate) <= 1.0:
+        raise ValueError("noise_gate must be 0-1")
+    if harmonize_scale is not None:
+        scale = str(harmonize_scale).strip().lower()
+        if scale not in HARMONIZE_SCALES:
+            raise ValueError("harmonize_scale must be off or a supported scale name")
+    if harmonize_root is not None:
+        root = int(harmonize_root)
+        if root != float(harmonize_root) or not 0 <= root <= 11:
+            raise ValueError("harmonize_root must be an integer 0-11")
+    if harmonize_mix is not None and not 0.0 <= float(harmonize_mix) <= 1.0:
+        raise ValueError("harmonize_mix must be 0-1")
 
 
 class AmpSession:
@@ -3191,6 +3375,18 @@ class AmpSession:
             crowd_octave = kwargs["crowd_octave"] if kwargs.get("crowd_octave") is not None else self.amp.crowd_octave
             crowd_sustain = kwargs["crowd_sustain"] if kwargs.get("crowd_sustain") is not None else self.amp.crowd_sustain
             volume_swell = kwargs["volume_swell"] if kwargs.get("volume_swell") is not None else self.amp.volume_swell
+            noise_gate = kwargs["noise_gate"] if kwargs.get("noise_gate") is not None else self.amp.noise_gate
+            harmonize_scale = (
+                kwargs["harmonize_scale"]
+                if kwargs.get("harmonize_scale") is not None
+                else self.amp.harmonize_scale
+            )
+            harmonize_root = (
+                kwargs["harmonize_root"] if kwargs.get("harmonize_root") is not None else self.amp.harmonize_root
+            )
+            harmonize_mix = (
+                kwargs["harmonize_mix"] if kwargs.get("harmonize_mix") is not None else self.amp.harmonize_mix
+            )
             validate_params(
                 feedback,
                 mix,
@@ -3215,6 +3411,10 @@ class AmpSession:
                 crowd_octave=crowd_octave,
                 crowd_sustain=crowd_sustain,
                 volume_swell=volume_swell,
+                noise_gate=noise_gate,
+                harmonize_scale=harmonize_scale,
+                harmonize_root=harmonize_root,
+                harmonize_mix=harmonize_mix,
             )
             self.amp.apply_params(**kwargs)
 
@@ -3247,6 +3447,10 @@ class AmpSession:
             crowd_octave=config.get("crowd_octave", 0),
             crowd_sustain=config.get("crowd_sustain", 0),
             volume_swell=config.get("volume_swell", 0.0),
+            noise_gate=config.get("noise_gate", 0.25),
+            harmonize_scale=config.get("harmonize_scale", "off"),
+            harmonize_root=config.get("harmonize_root", 4),
+            harmonize_mix=config.get("harmonize_mix", 0.0),
         )
         rate = int(config.get("rate", 48000))
         blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
@@ -3297,6 +3501,10 @@ class AmpSession:
             crowd_octave=int(round(float(config.get("crowd_octave", 0)))),
             crowd_sustain=int(config.get("crowd_sustain", 0) or 0),
             volume_swell=float(config.get("volume_swell", 0.0) or 0.0),
+            noise_gate=float(config.get("noise_gate", 0.25)),
+            harmonize_scale=str(config.get("harmonize_scale") or "off"),
+            harmonize_root=int(config.get("harmonize_root", 4)),
+            harmonize_mix=float(config.get("harmonize_mix", 0.0)),
         )
         stored = {
             "device": dev_meta["device"],

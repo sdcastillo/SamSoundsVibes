@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="static/practice.css?v=theme4">
   <link rel="stylesheet" href="static/staff-lab.css?v=theme4">
   <link rel="stylesheet" href="static/song-studio.css?v=theme4">
-  <link rel="stylesheet" href="static/brand-chess.css?v=chess3">
+  <link rel="stylesheet" href="static/brand-chess.css?v=chess4">
 </head>
 <body>
   <main>
@@ -110,6 +110,14 @@
         <div class="control" data-param="drive">
           <div class="control-head"><span>Drive</span><output id="out-drive">18</output></div>
           <input type="range" id="drive" min="0" max="40" step="0.5" value="18">
+        </div>
+        <div class="control" data-param="noise_gate">
+          <div class="control-head"><span>Noise gate</span><output id="out-noise_gate">25%</output></div>
+          <button type="button" class="octave-down-btn" id="gate-btn" aria-pressed="true">
+            <span class="octave-down-dot" aria-hidden="true"></span>
+            <span class="gate-btn-text">Noise Gate: ON</span>
+          </button>
+          <input type="range" id="noise_gate" min="0" max="1" step="0.05" value="0.25">
         </div>
       </section>
 
@@ -220,6 +228,34 @@
           <input type="range" id="volume_swell" min="0" max="1" step="0.05" value="0">
           <p class="laser-hint">Pedal pulse: each pick fades up smoothly like a volume pedal.</p>
         </div>
+        <div class="control" data-param="harmonize_scale">
+          <div class="control-head"><span>Scale harmonizer</span><output id="out-harmonize_mix">0.00</output></div>
+          <label for="harmonize_scale">Scale</label>
+          <select id="harmonize_scale" aria-label="Harmonizer scale">
+            <option value="off" selected>Off</option>
+            <option value="major_pentatonic">Major pentatonic</option>
+            <option value="minor_pentatonic">Minor pentatonic</option>
+            <option value="major">Major</option>
+            <option value="minor">Minor</option>
+          </select>
+          <label for="harmonize_root">Root</label>
+          <select id="harmonize_root" aria-label="Harmonizer root note">
+            <option value="0">C</option>
+            <option value="1">C#</option>
+            <option value="2">D</option>
+            <option value="3">D#</option>
+            <option value="4" selected>E</option>
+            <option value="5">F</option>
+            <option value="6">F#</option>
+            <option value="7">G</option>
+            <option value="8">G#</option>
+            <option value="9">A</option>
+            <option value="10">A#</option>
+            <option value="11">B</option>
+          </select>
+          <label for="harmonize_mix">Harmony mix</label>
+          <input type="range" id="harmonize_mix" min="0" max="1" step="0.05" value="0">
+        </div>
       </section>
 
       <section class="tone-card card-cab" aria-label="Cabinet">
@@ -245,15 +281,24 @@
       </section>
     </div>
 
-    <section class="panel presets" aria-label="Factory presets">
-      <h2>Factory presets</h2>
+    <section class="panel presets" aria-label="Presets">
+      <h2>Presets</h2>
+      <div class="preset-quick-bar" aria-label="Quick signature presets">
+        <button type="button" class="secondary preset-quick" data-preset-name="80s Arena Rock Solo">80s Arena Rock Solo</button>
+        <button type="button" class="secondary preset-quick" data-preset-name="Spotlight Solo">Spotlight Solo</button>
+        <button type="button" class="secondary preset-quick" data-preset-name="Rhythm">Rhythm</button>
+      </div>
+      <label class="arrow-preset-toggle" for="arrow-presets-toggle">
+        <input type="checkbox" id="arrow-presets-toggle" checked>
+        Arrow keys switch presets (← / →)
+      </label>
       <label for="preset-search">Search</label>
       <input id="preset-search" type="search" placeholder="Name, amp, or cab" autocomplete="off">
       <label for="preset-list">Preset</label>
-      <select id="preset-list" size="8" aria-label="Factory preset"></select>
+      <select id="preset-list" size="8" aria-label="Preset list"></select>
       <div class="preset-nav">
-        <button type="button" id="preset-prev" class="secondary">Previous</button>
-        <button type="button" id="preset-next" class="secondary">Next</button>
+        <button type="button" id="preset-prev" class="secondary">← Prev</button>
+        <button type="button" id="preset-next" class="secondary">Next →</button>
       </div>
       <p id="preset-meta" class="preset-meta">Pick a preset.</p>
     </section>
@@ -728,7 +773,7 @@
   </main>
   <script src="static/practice-theory.js?v=theme4"></script>
   <script src="static/staff-core.js?v=theme4"></script>
-  <script src="static/app.js?v=brand2"></script>
+  <script src="static/app.js?v=chess4"></script>
   <script src="static/staff-lab.js?v=theme4"></script>
   <script src="static/practice.js?v=theme4"></script>
   <script src="static/song-midi.js?v=theme4"></script>

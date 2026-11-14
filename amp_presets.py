@@ -17,6 +17,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parent
 FACTORY_PATH = REPO / "presets" / "factory.json"
+SIGNATURE_PATH = REPO / "presets" / "signature.json"
 IR_DIR = REPO / "irs"
 PGB_PATH = REPO / "POD Go Backup 2023-Nov-08.pgb"
 
@@ -39,7 +40,36 @@ PLAY_KEYS = (
     "low_cut",
     "high_cut",
     "preset",
+    "autowah",
+    "aw_sens",
+    "aw_range",
+    "aw_q",
+    "aw_mix",
+    "crowd_octave",
+    "crowd_sustain",
+    "crowd_scratch",
+    "volume_swell",
+    "noise_gate",
+    "harmonize_scale",
+    "harmonize_root",
+    "harmonize_mix",
 )
+
+FX_DEFAULTS = {
+    "autowah": 0.0,
+    "aw_sens": 0.6,
+    "aw_range": 0.7,
+    "aw_q": 5.0,
+    "aw_mix": 0.8,
+    "crowd_octave": 0,
+    "crowd_sustain": 0,
+    "crowd_scratch": 0.0,
+    "volume_swell": 0.0,
+    "noise_gate": 0.25,
+    "harmonize_scale": "off",
+    "harmonize_root": 4,
+    "harmonize_mix": 0.0,
+}
 
 _IR_AUDIO = {}
 
@@ -174,43 +204,75 @@ def load_factory():
     return json.loads(FACTORY_PATH.read_text(encoding="utf-8"))
 
 
-def list_presets():
-    catalog = load_factory()
+def load_signature():
+    if not SIGNATURE_PATH.is_file():
+        return {"setlist": "Signature", "presets": []}
+    return json.loads(SIGNATURE_PATH.read_text(encoding="utf-8"))
+
+
+def _preset_rows(presets, category=None):
     rows = []
-    for preset in catalog["presets"]:
-        rows.append(
-            {
-                "slot": preset["slot"],
-                "name": preset["name"],
-                "amp": preset.get("amp") or "",
-                "cab": preset.get("cab") or "",
-                "ir": preset["play"].get("ir") or "",
-                "chain": preset.get("chain") or "",
-            }
-        )
-    return {"setlist": catalog.get("setlist") or "Factory", "source": catalog.get("source") or "", "presets": rows, "irs": ir_names()}
+    for preset in presets:
+        display = preset["name"]
+        if category == "Signature":
+            display = f"[SIG] {display}"
+        row = {
+            "slot": preset["slot"],
+            "name": display,
+            "amp": preset.get("amp") or "",
+            "cab": preset.get("cab") or "",
+            "ir": preset["play"].get("ir") or "",
+            "chain": preset.get("chain") or "",
+        }
+        if category:
+            row["category"] = category
+        rows.append(row)
+    return rows
+
+
+def _all_preset_records():
+    rows = []
+    rows.extend(load_signature().get("presets") or [])
+    rows.extend(load_factory()["presets"])
+    return rows
+
+
+def list_presets():
+    factory = load_factory()
+    signature = load_signature()
+    rows = _preset_rows(signature.get("presets") or [], category="Signature")
+    rows.extend(_preset_rows(factory["presets"]))
+    return {
+        "setlist": f"{signature.get('setlist') or 'Signature'} + {factory.get('setlist') or 'Factory'}",
+        "source": factory.get("source") or "",
+        "presets": rows,
+        "irs": ir_names(),
+    }
 
 
 def get_preset(slot=None, name=None):
-    catalog = load_factory()
+    presets = _all_preset_records()
     if slot is not None and str(slot).strip() != "":
         wanted = int(slot)
-        for preset in catalog["presets"]:
+        for preset in presets:
             if int(preset["slot"]) == wanted:
                 return preset
-        raise KeyError(f"No factory preset in slot {wanted}.")
+        raise KeyError(f"No preset in slot {wanted}.")
     if name:
         needle = str(name).strip().lower()
-        for preset in catalog["presets"]:
+        for preset in presets:
             if preset["name"].lower() == needle:
                 return preset
-        raise KeyError(f"No factory preset named {name!r}.")
+        raise KeyError(f"No preset named {name!r}.")
     raise KeyError("Pass a preset slot or name.")
 
 
 def engine_params(preset: dict) -> dict:
     play = dict(preset["play"])
     params = {key: play[key] for key in PLAY_KEYS if key in play}
+    for key, default in FX_DEFAULTS.items():
+        if key not in params:
+            params[key] = default
     params["preset"] = preset["name"]
     return params
 
@@ -231,6 +293,18 @@ OVERRIDE_RANGES = {
     "ir_mix": (0.0, 1.0),
     "low_cut": (20.0, 800.0),
     "high_cut": (1000.0, 20000.0),
+    "autowah": (0.0, 1.0),
+    "aw_sens": (0.0, 1.0),
+    "aw_range": (0.0, 1.0),
+    "aw_q": (1.0, 12.0),
+    "aw_mix": (0.0, 1.0),
+    "crowd_octave": (0.0, 4.0),
+    "crowd_sustain": (0.0, 1.0),
+    "crowd_scratch": (0.0, 1.0),
+    "volume_swell": (0.0, 1.0),
+    "noise_gate": (0.0, 1.0),
+    "harmonize_mix": (0.0, 1.0),
+    "harmonize_root": (0.0, 11.0),
 }
 
 
@@ -244,7 +318,12 @@ def apply_overrides(params: dict, overrides=None, ir=None) -> dict:
         number = float(value)
         if not low <= number <= high:
             raise ValueError(f"{key} must be {low:g}-{high:g}")
-        out[key] = int(number) if key == "delay_ms" else number
+        if key in ("delay_ms", "crowd_octave", "crowd_sustain", "harmonize_root"):
+            out[key] = int(number)
+        elif key == "harmonize_scale":
+            out[key] = str(value).strip().lower()
+        else:
+            out[key] = number
     if ir:
         if Path(str(ir)).name != ir or ir not in ir_names():
             raise ValueError(f"Unknown cabinet impulse response: {ir}")

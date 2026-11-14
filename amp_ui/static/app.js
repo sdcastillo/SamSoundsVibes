@@ -1,5 +1,11 @@
 (function () {
-  const PARAMS = ["drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix", "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens", "aw_range", "aw_q", "aw_mix", "crowd_octave", "crowd_sustain", "volume_swell"];
+  const PARAMS = [
+    "drive", "delay_ms", "feedback", "mix", "volume", "wah_freq", "wah_q", "wah_mix",
+    "bass", "mid", "treble", "presence", "ir_mix", "octave_down", "autowah", "aw_sens",
+    "aw_range", "aw_q", "aw_mix", "crowd_octave", "crowd_sustain", "volume_swell",
+    "noise_gate", "harmonize_mix",
+  ];
+  const NOTE_PARAMS = ["harmonize_scale", "harmonize_root"];
   let toneExtra = { low_cut: 80, high_cut: 8000, preset: "" };
   let presetCatalog = [];
   const runState = document.querySelector("#run-state");
@@ -36,10 +42,17 @@
     return String(Math.round((0.18 + 1.02 * v) * 1000)) + " ms";
   }
 
+  function gateText(value) {
+    const v = Number(value) || 0;
+    if (v <= 1e-4) return "OFF";
+    return String(Math.round(v * 100)) + "%";
+  }
+
   function formatParam(name, value) {
     const n = Number(value);
     if (name === "crowd_octave") return crowdOctaveText(n);
     if (name === "volume_swell") return swellTimeMs(n);
+    if (name === "noise_gate") return gateText(n);
     if (name === "delay_ms" || name === "wah_freq") return String(Math.round(n));
     return n.toFixed(2);
   }
@@ -54,6 +67,11 @@
       if (label) {
         label.textContent = formatParam(name, out[name]);
       }
+    });
+    NOTE_PARAMS.forEach(function (name) {
+      const el = document.querySelector("#" + name);
+      if (!el) return;
+      out[name] = name === "harmonize_root" ? parseInt(el.value, 10) : el.value;
     });
     const ir = document.querySelector("#ir");
     if (ir) out.ir = ir.value;
@@ -89,6 +107,16 @@
     if (params.autowah !== undefined) syncAutowah(Number(params.autowah) >= 0.5);
     if (params.crowd_sustain !== undefined) syncLaser(Number(params.crowd_sustain) >= 0.5);
     if (params.volume_swell !== undefined) syncSwell(Number(params.volume_swell));
+    if (params.noise_gate !== undefined) syncGate(Number(params.noise_gate));
+    NOTE_PARAMS.forEach(function (name) {
+      if (params[name] === undefined) return;
+      const el = document.querySelector("#" + name);
+      if (el) el.value = String(params[name]);
+    });
+    if (params.harmonize_mix !== undefined) {
+      const label = document.querySelector("#out-harmonize_mix");
+      if (label) label.textContent = formatParam("harmonize_mix", params.harmonize_mix);
+    }
   }
 
   function syncOctaveButtons(on) {
@@ -190,6 +218,33 @@
     swellBtn.addEventListener("click", function () {
       const on = swellBtn.getAttribute("aria-pressed") === "true";
       setSwell(on ? 0 : 0.55);
+    });
+  }
+
+  function syncGate(value) {
+    const on = Number(value) > 1e-4;
+    const btn = document.getElementById("gate-btn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      const txt = btn.querySelector(".gate-btn-text");
+      if (txt) txt.textContent = on ? "Noise Gate: ON" : "Noise Gate: OFF";
+    }
+    const el = document.querySelector("#noise_gate");
+    if (el) el.value = String(Number(value) || 0);
+    const label = document.querySelector("#out-noise_gate");
+    if (label) label.textContent = gateText(value);
+  }
+
+  function setGate(on) {
+    syncGate(on ? 0.25 : 0.0);
+    clearTimeout(paramTimer);
+    paramTimer = setTimeout(pushParams, 30);
+  }
+
+  const gateBtn = document.getElementById("gate-btn");
+  if (gateBtn) {
+    gateBtn.addEventListener("click", function () {
+      setGate(gateBtn.getAttribute("aria-pressed") !== "true");
     });
   }
 
@@ -451,6 +506,19 @@
       if (name === "volume_swell") {
         syncSwell(parseFloat(el.value));
       }
+      if (name === "noise_gate") {
+        syncGate(parseFloat(el.value));
+      }
+      clearTimeout(paramTimer);
+      paramTimer = setTimeout(pushParams, 80);
+    });
+  });
+
+  NOTE_PARAMS.forEach(function (name) {
+    const el = document.querySelector("#" + name);
+    if (!el) return;
+    el.addEventListener("change", function () {
+      readParams();
       clearTimeout(paramTimer);
       paramTimer = setTimeout(pushParams, 80);
     });
@@ -576,6 +644,38 @@
   const presetNext = document.querySelector("#preset-next");
   if (presetPrev) presetPrev.addEventListener("click", function () { stepPreset(-1); });
   if (presetNext) presetNext.addEventListener("click", function () { stepPreset(1); });
+
+  document.querySelectorAll(".preset-quick").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const name = btn.getAttribute("data-preset-name");
+      if (name) loadPreset({ name: name });
+    });
+  });
+
+  function arrowPresetFocusBlocked() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag === "SELECT" || tag === "TEXTAREA") return true;
+    if (tag === "INPUT") {
+      const type = (el.getAttribute("type") || "text").toLowerCase();
+      if (type === "range" || type === "text" || type === "search" || type === "number") return true;
+    }
+    return false;
+  }
+
+  document.addEventListener("keydown", function (event) {
+    const toggle = document.getElementById("arrow-presets-toggle");
+    if (!toggle || !toggle.checked || arrowPresetFocusBlocked()) return;
+    if (event.key === "ArrowLeft") {
+      stepPreset(-1);
+      event.preventDefault();
+    } else if (event.key === "ArrowRight") {
+      stepPreset(1);
+      event.preventDefault();
+    }
+  });
+
   const irSelect = document.querySelector("#ir");
   if (irSelect) {
     irSelect.addEventListener("change", function () {
@@ -885,7 +985,7 @@
         fillIrs(data.irs || []);
         fillPresetList((document.querySelector("#preset-search") || {}).value || "");
         if (meta && !document.querySelector("#preset-list").value) {
-          meta.textContent = presetCatalog.length + " factory presets. Pick one.";
+          meta.textContent = presetCatalog.length + " presets (Signature first). Pick one.";
         }
         showError("");
         if (presetLoadTimer) {
@@ -901,6 +1001,7 @@
       });
   }
 
+  syncGate(0.25);
   readParams();
   initXyPad();
   loadFactoryPresets();
