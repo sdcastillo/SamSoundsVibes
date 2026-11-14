@@ -99,6 +99,58 @@ def _channel_count(device, direction):
     return device["max_input_channels"] if direction == "input" else device["max_output_channels"]
 
 
+# PortAudio defaults to device "high" latency when unset; Pulse/ALSA paths can
+# land at 100–400 ms. Try explicit low latency first, then 21 ms, then host default.
+_PORTAUDIO_LATENCY_ATTEMPTS = ("low", 0.021, None)
+
+
+def _stream_latency_seconds(stream, direction="input"):
+    """Read back negotiated stream latency (seconds), if PortAudio exposes it."""
+    try:
+        lat = stream.latency
+        if isinstance(lat, (int, float)):
+            return float(lat)
+        if isinstance(lat, dict):
+            return float(lat.get(direction, lat.get("low", 0.0)))
+        if hasattr(lat, direction):
+            return float(getattr(lat, direction))
+        if direction == "input" and hasattr(lat, "input"):
+            return float(lat.input)
+        if direction == "output" and hasattr(lat, "output"):
+            return float(lat.output)
+    except Exception:
+        pass
+    return None
+
+
+def _latency_attempt_kwargs(latency):
+    if latency is None:
+        return {}
+    return {"latency": latency}
+
+
+def _heavy_preset_score(config) -> int:
+    """Heuristic for DSP cost — used to pick 512-sample blocks at 48 kHz."""
+    score = 0
+    if float(config.get("volume_swell") or 0.0) > 0.05:
+        score += 1
+    if int(config.get("crowd_sustain") or 0):
+        score += 2
+    if int(config.get("crowd_octave") or 0) >= 2:
+        score += 1
+    if float(config.get("chorus_mix") or 0.0) > 0.25:
+        score += 1
+    if float(config.get("phaser_mix") or 0.0) > 0.25:
+        score += 1
+    if float(config.get("harmonize_mix") or 0.0) > 0.1:
+        score += 1
+    return score
+
+
+def _config_prefers_large_block(config) -> bool:
+    return _heavy_preset_score(config) >= 3
+
+
 def input_stream_channels(input_info):
     """PortAudio channel count for capture — never exceed max_input_channels.
 
@@ -134,7 +186,7 @@ def _try_open_portaudio_input(device, rate, blocksize, channels, callback):
     """Try opening an input stream; retry channel count and latency when needed."""
     last_error = None
     for ch in _input_channel_attempts(channels):
-        for latency in (0.021, None):
+        for latency in _PORTAUDIO_LATENCY_ATTEMPTS:
             try:
                 kwargs = {
                     "device": device,
@@ -144,14 +196,14 @@ def _try_open_portaudio_input(device, rate, blocksize, channels, callback):
                     "dtype": "float32",
                     "callback": callback,
                 }
-                if latency is not None:
-                    kwargs["latency"] = latency
-                return sd.InputStream(**kwargs), ch
+                kwargs.update(_latency_attempt_kwargs(latency))
+                stream = sd.InputStream(**kwargs)
+                return stream, ch, _stream_latency_seconds(stream, "input")
             except Exception as error:
                 last_error = error
                 if _is_invalid_channels_error(error) and ch != _input_channel_attempts(channels)[-1]:
                     break
-                if latency == 0.021:
+                if latency != _PORTAUDIO_LATENCY_ATTEMPTS[-1]:
                     continue
     raise last_error if last_error else RuntimeError("Could not open audio input.")
 
@@ -311,10 +363,11 @@ def _open_linux_input_stream(input_device, input_channels, rate, blocksize, call
     input_info = sd.query_devices(input_device)
     alsa_error = None
     try:
-        stream, ch = _try_open_portaudio_input(
+        stream, ch, lat_s = _try_open_portaudio_input(
             input_device, rate, blocksize, input_channels, callback
         )
-        return stream, f"{input_info['name']} ({ch} ch)"
+        label = f"{input_info['name']} ({ch} ch)"
+        return stream, label, lat_s
     except Exception as error:
         if not _pulse_fallback_input_error(error):
             raise
@@ -336,7 +389,7 @@ def _open_linux_input_stream(input_device, input_channels, rate, blocksize, call
         if max_ch == 2:
             ch_attempts.append(1)
         for ch in ch_attempts:
-            for latency in (0.021, None):
+            for latency in _PORTAUDIO_LATENCY_ATTEMPTS:
                 try:
                     kwargs = {
                         "device": dev_index,
@@ -346,26 +399,56 @@ def _open_linux_input_stream(input_device, input_channels, rate, blocksize, call
                         "dtype": "float32",
                         "callback": callback,
                     }
-                    if latency is not None:
-                        kwargs["latency"] = latency
+                    kwargs.update(_latency_attempt_kwargs(latency))
                     stream = sd.InputStream(**kwargs)
                     label = f"PipeWire/Pulse: {pw_src or dev_info['name']} ({ch} ch)"
-                    return stream, label
+                    return stream, label, _stream_latency_seconds(stream, "input")
                 except Exception as error:
                     last_error = error
                     if _is_invalid_channels_error(error) and ch != ch_attempts[-1]:
                         break
-                    if latency == 0.021:
+                    if latency != _PORTAUDIO_LATENCY_ATTEMPTS[-1]:
                         continue
     raise last_error
 
 
+def _try_open_portaudio_output(device, rate, blocksize, channels):
+    """Open a blocking output stream with the same latency negotiation order as input."""
+    attempts = [(channels, lat) for lat in _PORTAUDIO_LATENCY_ATTEMPTS]
+    if channels == 2:
+        attempts.extend((1, lat) for lat in _PORTAUDIO_LATENCY_ATTEMPTS)
+    elif channels == 1:
+        attempts.extend((2, lat) for lat in _PORTAUDIO_LATENCY_ATTEMPTS)
+    last_error = None
+    for ch, lat in attempts:
+        try:
+            kwargs = {
+                "device": device,
+                "samplerate": rate,
+                "blocksize": blocksize,
+                "channels": ch,
+                "dtype": "float32",
+            }
+            kwargs.update(_latency_attempt_kwargs(lat))
+            stream = sd.OutputStream(**kwargs)
+            if ch != channels or lat != _PORTAUDIO_LATENCY_ATTEMPTS[0]:
+                print(
+                    f"OutputStream fallback: device={device} channels={ch} latency={lat}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            return stream, ch, _stream_latency_seconds(stream, "output")
+        except Exception as error:
+            last_error = error
+    raise last_error if last_error else RuntimeError("Could not open audio output.")
+
+
 def _open_windows_input_stream(input_device, input_channels, rate, blocksize, callback):
     input_info = sd.query_devices(input_device)
-    stream, ch = _try_open_portaudio_input(
+    stream, ch, lat_s = _try_open_portaudio_input(
         input_device, rate, blocksize, input_channels, callback
     )
-    return stream, f"{input_info['name']} ({ch} ch)"
+    return stream, f"{input_info['name']} ({ch} ch)", lat_s
 
 
 def choose_device(query, channels, direction):
@@ -1320,7 +1403,18 @@ class FastAmp:
         self._cab_bank = ("", None, {})
         self._cab_tail = None
         self._cab_tail_name = ""
+        self._cab_fft_frame = {}
+        self._rumble_kernel = np.full(64, np.float32(1.0 / 64.0), dtype=np.float32)
         self._render_error = None
+        self._cb_lock = threading.Lock()
+        self._cb_count = 0
+        self._cb_total_s = 0.0
+        self._cb_max_s = 0.0
+        self._cb_overruns = 0
+        self.blocksize = 0
+        self.samplerate = int(rate)
+        self.input_latency_ms = None
+        self.output_latency_ms = None
         self._hp_x = np.float32(0.0)
         self._hp_y = np.float32(0.0)
         self._lp_y = np.float32(0.0)
@@ -1373,6 +1467,23 @@ class FastAmp:
         self._tune_since = 0
         self._tune_hold = 0
         self.tuner = _idle_tuner()
+
+    def callback_diagnostics(self):
+        with self._cb_lock:
+            count = self._cb_count
+            total = self._cb_total_s
+            mx = self._cb_max_s
+            over = self._cb_overruns
+        avg_ms = (total / count * 1000.0) if count else 0.0
+        return {
+            "samplerate": self.samplerate,
+            "blocksize": self.blocksize,
+            "input_latency_ms": self.input_latency_ms,
+            "output_latency_ms": self.output_latency_ms,
+            "callback_avg_ms": round(avg_ms, 4),
+            "callback_max_ms": round(mx * 1000.0, 4),
+            "overruns": int(over),
+        }
 
     def _set_delay_ms(self, delay_ms):
         self.delay_ms = float(delay_ms)
@@ -2434,7 +2545,12 @@ class FastAmp:
             padded = np.zeros(nfft, dtype=np.float32)
             padded[: kernel.size] = kernel
             spectrum = np.fft.rfft(padded)
-        frame = np.zeros(nfft, dtype=np.float32)
+        frame = self._cab_fft_frame.get(nfft)
+        if frame is None or frame.shape[0] != nfft:
+            frame = np.zeros(nfft, dtype=np.float32)
+            self._cab_fft_frame[nfft] = frame
+        else:
+            frame.fill(0.0)
         frame[:frames] = source
         wet = np.fft.irfft(np.fft.rfft(frame) * spectrum, nfft).astype(np.float32, copy=False)
         tail = self._cab_tail
@@ -2595,35 +2711,33 @@ class FastAmp:
         buf = self._chorus_buf
         size = int(buf.shape[0])
         wp = int(self._chorus_write)
-        phase = float(self._chorus_phase)
+        count = int(source.shape[0])
+        if count <= 0:
+            return source
         lfo_hz = 0.45
         two_pi = 2.0 * np.pi
         inv_rate = 1.0 / float(self.rate)
         min_delay = 0.010 * float(self.rate)
         max_delay = 0.021 * float(self.rate)
         span = max_delay - min_delay
-        out = np.empty_like(source)
-        for i in range(source.shape[0]):
-            phase += two_pi * lfo_hz * inv_rate
-            if phase >= two_pi:
-                phase -= two_pi
-            mod = 0.5 * (1.0 + np.sin(phase))
-            delay = min_delay + mod * span
-            read_pos = float(wp) - delay
-            while read_pos < 0.0:
-                read_pos += float(size)
-            idx = int(read_pos)
-            frac = read_pos - float(idx)
-            i0 = idx % size
-            i1 = (idx + 1) % size
-            wet = (np.float32(1.0) - np.float32(frac)) * buf[i0] + np.float32(frac) * buf[i1]
-            x = np.float32(source[i])
-            buf[wp] = x
-            wp = (wp + 1) % size
-            out[i] = dry_gain * x + wet_gain * wet
-        self._chorus_write = wp
-        self._chorus_phase = phase
-        return out
+        idx = np.arange(count, dtype=np.float64)
+        phase_inc = two_pi * lfo_hz * inv_rate
+        phases = float(self._chorus_phase) + phase_inc * (idx + 1.0)
+        phases = np.mod(phases, two_pi)
+        mod = 0.5 * (1.0 + np.sin(phases))
+        delays = (min_delay + mod * span).astype(np.float64)
+        write_pos = (wp + idx) % size
+        read_pos = np.mod(write_pos.astype(np.float64) - delays, float(size))
+        i0 = read_pos.astype(np.int64) % size
+        frac = (read_pos - np.floor(read_pos)).astype(np.float32)
+        i1 = (i0 + 1) % size
+        wet = (np.float32(1.0) - frac) * buf[i0] + frac * buf[i1]
+        x = source.astype(np.float32, copy=False)
+        buf[write_pos.astype(np.int64)] = x
+        out = dry_gain * x + wet_gain * wet
+        self._chorus_write = int(write_pos[-1] + 1) % size
+        self._chorus_phase = float(phases[-1])
+        return out.astype(np.float32, copy=False)
 
     def _phaser_coeff(self, center_hz):
         w = np.tan(np.pi * float(center_hz) / float(self.rate))
@@ -2730,9 +2844,8 @@ class FastAmp:
         self._latch_flag("_in_clip_hold", "in_clip", raw_peak >= float(INPUT_CLIP_LEVEL), source.shape[0], 0.5)
         # Cheap rumble scrub: subtract a 64-sample boxcar (~1.3 ms @ 48 kHz). Vectorized, no per-sample Python.
         if source.shape[0] >= 8:
-            kernel = np.float32(1.0 / 64.0)
             pad = np.pad(source, (63, 0), mode="edge")
-            low = np.convolve(pad, np.full(64, kernel, dtype=np.float32), mode="valid")
+            low = np.convolve(pad, self._rumble_kernel, mode="valid")
             source = source - low
         source = self._apply_noise_gate(source)
         source = self._apply_volume_swell(source)
@@ -2799,7 +2912,8 @@ class FastAmp:
         if status:
             self.xruns += 1
             self.meters["xruns"] = self.xruns
-            print(status, file=sys.stderr)
+        budget_s = float(frames) / float(self.rate) if self.rate else 0.0
+        t0 = time.perf_counter()
         try:
             result = self.render(indata, frames)
         except Exception as error:
@@ -2810,6 +2924,14 @@ class FastAmp:
             self.xruns += 1
             self.meters["xruns"] = self.xruns
             result = np.zeros((frames, 2), dtype=np.float32)
+        elapsed = time.perf_counter() - t0
+        with self._cb_lock:
+            self._cb_count += 1
+            self._cb_total_s += elapsed
+            if elapsed > self._cb_max_s:
+                self._cb_max_s = elapsed
+            if budget_s > 0.0 and elapsed > budget_s:
+                self._cb_overruns += 1
         dropped = self.pending.push(result)
         if dropped and self.pending.overruns <= 3:
             print(
@@ -2884,67 +3006,47 @@ class FastAmp:
         return block, mode
 
     def _open_output_stream_windows(self, device, rate, blocksize, channels):
-        attempts = [
-            (channels, 0.021),
-            (channels, None),
-        ]
-        if channels == 2:
-            attempts.extend([(1, 0.021), (1, None)])
-        elif channels == 1:
-            attempts.extend([(2, 0.021), (2, None)])
-        last_error = None
-        for ch, lat in attempts:
-            try:
-                kwargs = {
-                    "device": device,
-                    "samplerate": rate,
-                    "blocksize": blocksize,
-                    "channels": ch,
-                    "dtype": "float32",
-                }
-                if lat is not None:
-                    kwargs["latency"] = lat
-                stream = sd.OutputStream(**kwargs)
-                if ch != channels or lat is None:
-                    print(
-                        f"Windows OutputStream fallback: device={device} channels={ch} latency={lat}",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-                return stream, ch
-            except Exception as error:
-                last_error = error
-                print(
-                    f"OutputStream open failed (device={device}, rate={rate}, blocksize={blocksize}, "
-                    f"channels={ch}, latency={lat}): {error}",
-                    file=sys.stderr,
-                    flush=True,
-                )
-        raise RuntimeError(
-            f"Could not open Windows audio output stream (device={device}, rate={rate}, "
-            f"blocksize={blocksize}, channels={channels}): {last_error}"
-        )
+        try:
+            stream, active_channels, lat_s = _try_open_portaudio_output(device, rate, blocksize, channels)
+            return stream, active_channels, lat_s
+        except Exception as error:
+            print(
+                f"Could not open Windows audio output stream (device={device}, rate={rate}, "
+                f"blocksize={blocksize}, channels={channels}): {error}",
+                file=sys.stderr,
+                flush=True,
+            )
+            raise
 
     def pump_output(self, device, rate, blocksize, channels, music=None):
         self._wait_primed(self.pending, 0.6)
         if not _is_windows():
-            with sd.OutputStream(
-                device=device,
-                samplerate=rate,
-                blocksize=blocksize,
-                channels=channels,
-                dtype="float32",
-                latency=0.021,
-            ) as stream:
+            try:
+                stream, active_channels, lat_s = _try_open_portaudio_output(
+                    device, rate, blocksize, channels
+                )
+            except Exception as error:
+                print(f"Playback stopped: {error}", file=sys.stderr, flush=True)
+                self.running = False
+                return
+            if lat_s is not None:
+                self.output_latency_ms = round(float(lat_s) * 1000.0, 3)
+            with stream:
                 while self.running:
-                    block, mode = self._next_playback(blocksize, channels, music, headset=True)
+                    block, mode = self._next_playback(
+                        blocksize, active_channels, music, headset=True
+                    )
                     if mode == "wait":
                         time.sleep(max(0.001, blocksize / float(rate) * 0.5))
                         continue
                     stream.write(block)
             return
         try:
-            stream, active_channels = self._open_output_stream_windows(device, rate, blocksize, channels)
+            stream, active_channels, lat_s = self._open_output_stream_windows(
+                device, rate, blocksize, channels
+            )
+            if lat_s is not None:
+                self.output_latency_ms = round(float(lat_s) * 1000.0, 3)
         except Exception as error:
             print(f"Playback stopped: {error}", file=sys.stderr, flush=True)
             self.running = False
@@ -3427,6 +3529,7 @@ class AmpSession:
         self._threads = []
         self._error = None
         self.config = {}
+        self._audio_io = {}
 
     @property
     def running(self):
@@ -3434,12 +3537,26 @@ class AmpSession:
             return self.amp is not None and self.amp.running
 
     def status(self):
+        idle_audio = {
+            "samplerate": self.config.get("rate"),
+            "blocksize": self.config.get("blocksize"),
+            "input_latency_ms": self._audio_io.get("input_latency_ms"),
+            "output_latency_ms": self._audio_io.get("output_latency_ms"),
+            "callback_avg_ms": 0.0,
+            "callback_max_ms": 0.0,
+            "overruns": 0,
+        }
         with self._lock:
             if not self.amp:
-                return {"running": False, "error": self._error, "config": self.config}
+                return {
+                    "running": False,
+                    "error": self._error,
+                    "config": self.config,
+                    **idle_audio,
+                }
             meters = dict(self.amp.meters)
             tuner = dict(self.amp.tuner)
-            return {
+            out = {
                 "running": self.amp.running,
                 "error": self._error,
                 "config": self.config,
@@ -3448,6 +3565,9 @@ class AmpSession:
                 "tuner": tuner,
                 "recording": self.amp.recording_status(),
             }
+            out.update(self.amp.callback_diagnostics())
+            out.update(self._audio_io)
+            return out
 
     def start_take(self, part_id="guitar"):
         with self._lock:
@@ -3575,6 +3695,12 @@ class AmpSession:
         )
         rate = int(config.get("rate", 48000))
         blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
+        if blocksize == 256 and _config_prefers_large_block(config):
+            blocksize = 512
+            print(
+                f"Heavy preset: using blocksize={blocksize} for steadier real-time DSP",
+                flush=True,
+            )
         input_device, output_device, dev_meta = resolve_audio_devices(config)
         pw_sink = dev_meta["pw_sink"]
         input_info = sd.query_devices(input_device)
@@ -3629,6 +3755,8 @@ class AmpSession:
             chorus_mix=float(config.get("chorus_mix", 0.0)),
             phaser_mix=float(config.get("phaser_mix", 0.0)),
         )
+        amp.blocksize = blocksize
+        amp.samplerate = rate
         stored = {
             "device": dev_meta["device"],
             "auto_detected": dev_meta["auto_detected"],
@@ -3655,7 +3783,7 @@ class AmpSession:
             nonlocal amp
             try:
                 if _is_windows():
-                    stream, input_label = _open_windows_input_stream(
+                    stream, input_label, lat_s = _open_windows_input_stream(
                         input_device,
                         input_channels,
                         rate,
@@ -3663,7 +3791,7 @@ class AmpSession:
                         amp.input_callback,
                     )
                 else:
-                    stream, input_label = _open_linux_input_stream(
+                    stream, input_label, lat_s = _open_linux_input_stream(
                         input_device,
                         input_channels,
                         rate,
@@ -3672,9 +3800,18 @@ class AmpSession:
                         input_query=input_query,
                     )
                 with stream:
+                    if lat_s is not None:
+                        input_ms = round(float(lat_s) * 1000.0, 3)
+                        amp.input_latency_ms = input_ms
+                        with self._lock:
+                            self._audio_io["input_latency_ms"] = input_ms
                     with self._lock:
                         self.config["input_name"] = input_label
                         stored["input_name"] = input_label
+                    print(
+                        f"Input stream latency: {amp.input_latency_ms} ms (blocksize={blocksize}, rate={rate})",
+                        flush=True,
+                    )
                     input_ready.set()
                     while amp.running:
                         time.sleep(0.2)
@@ -3731,6 +3868,13 @@ class AmpSession:
             print("Fast Direct ALSA Guitar Amp (UI session)", flush=True)
         print(f"Input:  {input_label}", flush=True)
         print(f"Output: {output_label}", flush=True)
+        with self._lock:
+            self._audio_io.update(
+                {
+                    "samplerate": rate,
+                    "blocksize": blocksize,
+                }
+            )
 
     def stop(self):
         with self._lock:

@@ -231,7 +231,7 @@ def test_open_linux_input_stream_pulse_fallback():
             mock.patch.object(engine.sd, "InputStream", side_effect=_fake_input_stream),
             mock.patch("guitar_amp_engine.subprocess.run", side_effect=_fake_pactl),
         ):
-            stream, label = engine._open_linux_input_stream(
+            stream, label, lat_s = engine._open_linux_input_stream(
                 0,
                 2,
                 48000,
@@ -247,6 +247,8 @@ def test_open_linux_input_stream_pulse_fallback():
         assert "Focusrite_Scarlett_Solo" in label or "Scarlett" in label
         assert calls[-1]["device"] == 1
         assert calls[-1]["channels"] == 2
+        assert calls[0].get("latency") == "low"
+        assert lat_s is None or lat_s >= 0.0
     finally:
         if old_pulse is None:
             os.environ.pop("PULSE_SOURCE", None)
