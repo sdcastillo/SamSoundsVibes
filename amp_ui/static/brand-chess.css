@@ -257,6 +257,23 @@ body { background: #0B1F3A; color: #F7F7F7; }
 .play-strip output { color: #0B1F3A; font-weight: 700; }
 .tone-cards .tone-card:nth-child(even) output, .card-tone output, .card-wah output, .card-cab output { color: #D4AF37; font-weight: 700; }
 
+/* Pale rig cards: --muted is near-white for the navy page — illegible on chessboard panels */
+.card-pitch .laser-hint,
+.card-gain .laser-hint,
+.card-space .laser-hint,
+.tone-cards .tone-card:nth-child(odd) .laser-hint {
+  color: #0B1F3A;
+  text-shadow: none;
+  opacity: 1;
+}
+.card-pitch label,
+.card-pitch .control-head > span,
+.card-gain .control-head > span,
+.card-space .control-head > span,
+.tone-cards .tone-card:nth-child(odd) .control-head > span {
+  color: #0B1F3A;
+}
+
 /* LASER / Volume Swell on the white Pitch card */
 .laser-btn, #laser-btn, .swell-btn, #swell-btn {
   background: #2A2A2A; color: #F7F7F7;

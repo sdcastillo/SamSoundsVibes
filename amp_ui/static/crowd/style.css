@@ -172,7 +172,16 @@ h2 { margin: 0; font-size: 18px; }
   color: #F7F7F7;
 }
 
-.fx-label p { margin: 4px 0 0; color: var(--muted); }
+.fx-label p {
+  margin: 4px 0 0;
+  color: #2A2A2A;
+  text-shadow: none;
+}
+.crowd .fx-card:nth-child(2) .fx-label p,
+.crowd .fx-card:nth-child(4) .fx-label p,
+.crowd .swell-card .fx-label p {
+  color: rgba(247, 247, 247, 0.88);
+}
 
 .dj, .saber, .step {
   border: 0;
