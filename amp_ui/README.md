@@ -2,7 +2,7 @@
 
 ## Crowd Fx
 
-Crowd Fx is at http://127.0.0.1:8790/crowd while the amp UI is running. On an iPhone, start the UI with AMP_UI_HOST=0.0.0.0 so the phone can open http://<this-machine>:8790/crowd . Tap Start amp, allow the mic. DJ switch scratches like a record, the slider goes up 1–4 octaves, Lightsaber holds the current note until the next note.
+Crowd Fx is a remote for this amp, heard in the headphones. The page is http://127.0.0.1:8790/crowd while `bash scripts/start-amp-ui.sh` is running. On an iPhone, start that same UI with `AMP_UI_HOST=0.0.0.0` and open `http://<this-machine>:8790/crowd`. The Scarlett is still the guitar input. The phone only posts `crowd_scratch`, `crowd_octave`, and `crowd_sustain`. The guitar-to-text controller stays a separate step.
 
 The Scarlett Solo samples the string. `guitar_amp_engine.py` changes those samples. The Logi headset turns the result back into moving air. This note is the path between those two waves, and where convolution and Fourier math actually sit in the code.
 

@@ -659,6 +659,9 @@ class FastAmp:
         aw_range=0.7,
         aw_q=5.0,
         aw_mix=0.8,
+        crowd_scratch=0.0,
+        crowd_octave=0,
+        crowd_sustain=0,
     ):
         self.rate = rate
         self.drive = drive
@@ -683,6 +686,9 @@ class FastAmp:
         self.aw_range = float(aw_range)
         self.aw_q = float(aw_q)
         self.aw_mix = float(aw_mix)
+        self.crowd_scratch = float(np.clip(float(crowd_scratch or 0.0), 0.0, 1.0))
+        self.crowd_octave = int(np.clip(int(round(float(crowd_octave or 0))), 0, 4))
+        self.crowd_sustain = 1 if float(crowd_sustain or 0) >= 0.5 else 0
         self._aw_env = 0.0
         self._aw_state = (np.float32(0.0),) * 4
         self._oct_lp1 = np.float32(0.0)
@@ -690,6 +696,24 @@ class FastAmp:
         self._oct_sign = np.float32(1.0)
         self._oct_sub1 = np.float32(0.0)
         self._oct_sub2 = np.float32(0.0)
+        self._crowd_scratch_n = max(8, int(round(self.rate * 0.28)))
+        self._crowd_scratch_ring = np.zeros(self._crowd_scratch_n, dtype=np.float32)
+        self._crowd_scratch_write = 0
+        self._crowd_scratch_read = 0.0
+        self._crowd_scratch_run = 0
+        self._crowd_noise = 0xA5A5F00D
+        self._crowd_hp_a = np.float32(np.exp(-2.0 * np.pi * 35.0 / float(self.rate)))
+        self._crowd_hp_state = [(np.float32(0.0), np.float32(0.0)) for _ in range(4)]
+        self._crowd_sus_n = max(8, int(round(self.rate * 0.090)))
+        self._crowd_sus_buf = np.zeros(self._crowd_sus_n, dtype=np.float32)
+        self._crowd_sus_fill = 0
+        self._crowd_sus_pos = 0
+        self._crowd_sus_looping = False
+        self._crowd_sus_period = 0
+        self._crowd_sus_phase = 0.0
+        self._crowd_sus_env = np.float32(0.0)
+        self._crowd_pitch_buf = np.zeros(2048, dtype=np.float32)
+        self._crowd_pitch_fill = 0
         self._rec_lock = threading.Lock()
         self._rec_active = False
         self._rec_part = ""
@@ -816,6 +840,13 @@ class FastAmp:
                 setattr(self, name, float(np.clip(float(kwargs[name]), 0.0, 1.0)))
         if "aw_q" in kwargs and kwargs["aw_q"] is not None:
             self.aw_q = float(np.clip(float(kwargs["aw_q"]), 1.0, 12.0))
+        if "crowd_scratch" in kwargs and kwargs["crowd_scratch"] is not None:
+            self.crowd_scratch = float(np.clip(float(kwargs["crowd_scratch"]), 0.0, 1.0))
+        if "crowd_octave" in kwargs and kwargs["crowd_octave"] is not None:
+            # JSON numbers arrive as 2.0. The engine stores an int 0-4.
+            self.crowd_octave = int(np.clip(int(round(float(kwargs["crowd_octave"]))), 0, 4))
+        if "crowd_sustain" in kwargs and kwargs["crowd_sustain"] is not None:
+            self.crowd_sustain = 1 if float(kwargs["crowd_sustain"]) >= 0.5 else 0
 
     def params_snapshot(self):
         return {
@@ -842,6 +873,9 @@ class FastAmp:
             "aw_range": self.aw_range,
             "aw_q": self.aw_q,
             "aw_mix": self.aw_mix,
+            "crowd_scratch": self.crowd_scratch,
+            "crowd_octave": int(self.crowd_octave),
+            "crowd_sustain": int(self.crowd_sustain),
         }
 
     def _cab_nfft(self, frames, kernel_len):
@@ -931,6 +965,184 @@ class FastAmp:
         self._oct_sub1 = _ftz(sub1)
         self._oct_sub2 = _ftz(sub2)
         return out
+
+    def _crowd_highpass(self, block, stage):
+        """One-pole highpass. Removes the DC that full-wave rectification adds."""
+        a = self._crowd_hp_a
+        x1, y1 = self._crowd_hp_state[stage]
+        out = np.empty_like(block)
+        for i, x0 in enumerate(block):
+            y0 = a * (y1 + x0 - x1)
+            out[i] = y0
+            x1 = x0
+            y1 = y0
+        self._crowd_hp_state[stage] = (_ftz(x1), _ftz(y1))
+        return out
+
+    def _apply_crowd_octave(self, source, octaves):
+        """Each abs folds the wave up an octave. Highpass between folds so the next abs still bites."""
+        wet = source
+        for stage in range(int(octaves)):
+            wet = np.abs(wet)
+            wet = self._crowd_highpass(wet, stage)
+        wet_gain = np.float32(0.75)
+        dry_gain = np.float32(0.25)
+        return (dry_gain * source + wet_gain * wet).astype(np.float32, copy=False)
+
+    def _crowd_crackle(self, count, amount):
+        noise = int(self._crowd_noise) & 0xFFFFFFFF
+        out = np.zeros(count, dtype=np.float32)
+        scale = np.float32(0.08 * amount)
+        for i in range(count):
+            noise = (1664525 * noise + 1013904223) & 0xFFFFFFFF
+            if noise & 0x3FF == 0:
+                sample = np.float32(((noise >> 16) & 0xFFFF) / 32768.0 - 1.0)
+                out[i] = sample * scale
+        self._crowd_noise = noise
+        return out
+
+    def _apply_crowd_scratch(self, source, amount):
+        """Read a 0.28 s ring forward, then jump the play head backward like a record scratch."""
+        ring = self._crowd_scratch_ring
+        n = self._crowd_scratch_n
+        write = int(self._crowd_scratch_write)
+        read = float(self._crowd_scratch_read)
+        run = int(self._crowd_scratch_run)
+        forward = max(1, int(self.rate * 0.045))
+        backward = max(1, int(self.rate * 0.090))
+        out = np.empty_like(source)
+        span = n - 2
+        for i, x0 in enumerate(source):
+            ring[write % n] = x0
+            write += 1
+            base = write - span
+            if read < base:
+                read = float(base)
+            if read > write - 2:
+                read = float(write - 2)
+            i0 = int(read) % n
+            i1 = (i0 + 1) % n
+            frac = np.float32(read - np.floor(read))
+            out[i] = ring[i0] * (np.float32(1.0) - frac) + ring[i1] * frac
+            read += 1.0
+            run += 1
+            if run >= forward:
+                read -= float(backward)
+                run = 0
+        self._crowd_scratch_write = write
+        self._crowd_scratch_read = read
+        self._crowd_scratch_run = run
+        mix = np.float32(np.clip(amount, 0.0, 1.0))
+        cracked = out + self._crowd_crackle(source.shape[0], float(mix))
+        return ((np.float32(1.0) - mix) * source + mix * cracked).astype(np.float32, copy=False)
+
+    def _crowd_period(self, samples):
+        window = np.asarray(samples, dtype=np.float32)
+        if window.size < 256:
+            return 0
+        if window.size > 2048:
+            window = window[-2048:]
+        centered = window - np.float32(np.mean(window))
+        energy = float(np.dot(centered, centered))
+        if energy < 1e-5:
+            return 0
+        min_lag = max(8, int(self.rate / 1000.0))
+        max_lag = min(int(window.size) - 2, int(self.rate / 70.0))
+        if max_lag <= min_lag:
+            return 0
+        corr = np.correlate(centered, centered, mode="full")
+        corr = corr[window.size - 1 :]
+        segment = corr[min_lag:max_lag]
+        lag = int(min_lag + np.argmax(segment))
+        if corr[lag] < 0.35 * corr[0]:
+            return 0
+        return lag
+
+    def _push_crowd_pitch(self, source):
+        buf = self._crowd_pitch_buf
+        count = int(source.shape[0])
+        if count >= buf.size:
+            buf[:] = source[-buf.size :]
+            self._crowd_pitch_fill = buf.size
+            return
+        shift = count
+        buf[:-shift] = buf[shift:]
+        buf[-shift:] = source
+        self._crowd_pitch_fill = min(buf.size, self._crowd_pitch_fill + count)
+
+    def _apply_crowd_sustain(self, source):
+        """Loop ~90 ms until a new attack or a clearly different pitch, then recapture that note."""
+        self._push_crowd_pitch(source)
+        peak = np.float32(np.max(np.abs(source))) if source.size else np.float32(0.0)
+        env = self._crowd_sus_env
+        attack = bool(peak > np.float32(0.045) and peak > env * np.float32(2.4) and (peak - env) > np.float32(0.03))
+        env = env * np.float32(0.92) + peak * np.float32(0.08)
+        self._crowd_sus_env = _ftz(env)
+        period_now = 0
+        if self._crowd_pitch_fill >= 512:
+            period_now = self._crowd_period(self._crowd_pitch_buf[-self._crowd_pitch_fill :])
+        frozen = int(self._crowd_sus_period)
+        pitch_jump = False
+        if self._crowd_sus_looping and period_now and frozen:
+            ratio = float(period_now) / float(frozen)
+            pitch_jump = ratio > 1.09 or ratio < 0.91
+        if attack or pitch_jump or not self._crowd_sus_looping and self._crowd_sus_fill <= 0:
+            self._crowd_sus_looping = False
+            self._crowd_sus_fill = 0
+            self._crowd_sus_pos = 0
+        if not self._crowd_sus_looping:
+            room = self._crowd_sus_n - self._crowd_sus_fill
+            take = min(room, int(source.shape[0]))
+            if take:
+                self._crowd_sus_buf[self._crowd_sus_fill : self._crowd_sus_fill + take] = source[:take]
+                self._crowd_sus_fill += take
+            if self._crowd_sus_fill >= self._crowd_sus_n:
+                self._crowd_sus_looping = True
+                self._crowd_sus_pos = 0
+                self._crowd_sus_period = self._crowd_period(self._crowd_sus_buf) or period_now
+            return source
+        buf = self._crowd_sus_buf
+        n = self._crowd_sus_n
+        pos = int(self._crowd_sus_pos)
+        out = np.empty_like(source)
+        for i in range(source.shape[0]):
+            out[i] = buf[pos % n]
+            pos += 1
+        self._crowd_sus_pos = pos
+        period = int(self._crowd_sus_period)
+        if period > 0:
+            phase = float(self._crowd_sus_phase)
+            step = 1.0 / float(period)
+            sine = np.empty_like(out)
+            for i in range(out.shape[0]):
+                sine[i] = np.sin(2.0 * np.pi * phase)
+                phase += step
+                if phase >= 1.0:
+                    phase -= 1.0
+            self._crowd_sus_phase = phase
+            out = out + np.float32(0.045) * sine
+        return out.astype(np.float32, copy=False)
+
+    def _apply_crowd(self, source):
+        if source.size == 0:
+            return source
+        octaves = int(self.crowd_octave)
+        scratch = float(self.crowd_scratch)
+        sustain = int(self.crowd_sustain)
+        if octaves <= 0 and scratch <= 1e-4 and sustain <= 0:
+            self._crowd_sus_looping = False
+            self._crowd_sus_fill = 0
+            return source
+        if octaves >= 1:
+            source = self._apply_crowd_octave(source, octaves)
+        if scratch > 1e-4:
+            source = self._apply_crowd_scratch(source, scratch)
+        if sustain:
+            source = self._apply_crowd_sustain(source)
+        else:
+            self._crowd_sus_looping = False
+            self._crowd_sus_fill = 0
+        return source
 
     def start_recording(self, part_id="guitar"):
         with self._rec_lock:
@@ -1319,6 +1531,8 @@ class FastAmp:
             source = source * np.clip((self.gate - np.float32(0.015)) / np.float32(0.04), 0.0, 1.0)
         # Sub-octave divider (-1 octave) so a regular guitar can track bass parts.
         source = self._apply_octave_down(source)
+        # Crowd Fx rides the same headphone path: octave folds, record scratch, then a held note.
+        source = self._apply_crowd(source)
         # Manual wah, then envelope Wah Wah, both before drive.
         source = self._apply_wah(source)
         source = self._apply_autowah(source)
@@ -1865,6 +2079,9 @@ def validate_params(
     aw_range=None,
     aw_q=None,
     aw_mix=None,
+    crowd_scratch=None,
+    crowd_octave=None,
+    crowd_sustain=None,
 ):
     if not 0.0 <= feedback <= 0.9 or not 0.0 <= mix <= 1.0 or not 0.0 <= volume <= 4.0:
         raise ValueError("feedback must be 0-0.9; mix must be 0-1; volume must be 0-4")
@@ -1894,6 +2111,14 @@ def validate_params(
         raise ValueError("low_cut must be 20-800 Hz")
     if high_cut is not None and not 1000.0 <= float(high_cut) <= 20000.0:
         raise ValueError("high_cut must be 1000-20000 Hz")
+    if crowd_scratch is not None and not 0.0 <= float(crowd_scratch) <= 1.0:
+        raise ValueError("crowd_scratch must be 0-1")
+    if crowd_octave is not None:
+        octave = float(crowd_octave)
+        if octave != int(octave) or not 0 <= int(octave) <= 4:
+            raise ValueError("crowd_octave must be an integer 0-4")
+    if crowd_sustain is not None and float(crowd_sustain) not in (0.0, 1.0):
+        raise ValueError("crowd_sustain must be 0 or 1")
 
 
 class AmpSession:
@@ -1965,6 +2190,9 @@ class AmpSession:
             aw_range = kwargs["aw_range"] if kwargs.get("aw_range") is not None else self.amp.aw_range
             aw_q = kwargs["aw_q"] if kwargs.get("aw_q") is not None else self.amp.aw_q
             aw_mix = kwargs["aw_mix"] if kwargs.get("aw_mix") is not None else self.amp.aw_mix
+            crowd_scratch = kwargs["crowd_scratch"] if kwargs.get("crowd_scratch") is not None else self.amp.crowd_scratch
+            crowd_octave = kwargs["crowd_octave"] if kwargs.get("crowd_octave") is not None else self.amp.crowd_octave
+            crowd_sustain = kwargs["crowd_sustain"] if kwargs.get("crowd_sustain") is not None else self.amp.crowd_sustain
             validate_params(
                 feedback,
                 mix,
@@ -1985,6 +2213,9 @@ class AmpSession:
                 aw_range=aw_range,
                 aw_q=aw_q,
                 aw_mix=aw_mix,
+                crowd_scratch=crowd_scratch,
+                crowd_octave=crowd_octave,
+                crowd_sustain=crowd_sustain,
             )
             self.amp.apply_params(**kwargs)
 
@@ -2013,6 +2244,9 @@ class AmpSession:
             aw_range=config.get("aw_range", 0.7),
             aw_q=config.get("aw_q", 5.0),
             aw_mix=config.get("aw_mix", 0.8),
+            crowd_scratch=config.get("crowd_scratch", 0.0),
+            crowd_octave=config.get("crowd_octave", 0),
+            crowd_sustain=config.get("crowd_sustain", 0),
         )
         rate = int(config.get("rate", 48000))
         blocksize = int(config.get("blocksize") or os.environ.get("AMP_BLOCKSIZE") or 512)
@@ -2059,6 +2293,9 @@ class AmpSession:
             aw_range=float(config.get("aw_range", 0.7)),
             aw_q=float(config.get("aw_q", 5.0)),
             aw_mix=float(config.get("aw_mix", 0.8)),
+            crowd_scratch=float(config.get("crowd_scratch", 0.0)),
+            crowd_octave=int(round(float(config.get("crowd_octave", 0)))),
+            crowd_sustain=int(config.get("crowd_sustain", 0) or 0),
         )
         stored = {
             "device": dev_meta["device"],

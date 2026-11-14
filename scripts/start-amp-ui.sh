@@ -19,4 +19,5 @@ HOST="${AMP_UI_HOST:-127.0.0.1}"
 PORT="${AMP_UI_PORT:-8790}"
 # Optional: AMP_BLOCKSIZE=256 for lower latency (default 512); AMP_GATE_OFF=1 to disable the gate.
 echo "Starting server on http://${HOST}:${PORT}/ (Tailscale peers: use this machine's Tailscale IP)"
+echo "iPhone Crowd Fx is http://${HOST}:${PORT}/crowd on this same server"
 exec python3 -m amp_ui --host "$HOST" --port "$PORT"

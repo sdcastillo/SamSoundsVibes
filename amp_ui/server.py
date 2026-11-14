@@ -73,6 +73,9 @@ PARAM_DEFAULTS = {
     "aw_range": 0.7,
     "aw_q": 5.0,
     "aw_mix": 0.8,
+    "crowd_scratch": 0.0,
+    "crowd_sustain": 0,
+    "crowd_octave": 0,
 }
 
 
@@ -85,7 +88,13 @@ def _engine_kwargs(payload, fill_defaults=False):
             if fill_defaults:
                 params[key] = default
             continue
-        params[key] = float(raw)
+        if key == "crowd_octave":
+            # 2.0 from JSON is the integer octave 2.
+            params[key] = int(round(float(raw)))
+        elif key == "crowd_sustain":
+            params[key] = 1 if float(raw) >= 0.5 else 0
+        else:
+            params[key] = float(raw)
     if fill_defaults or payload.get("ir") is not None:
         params["ir"] = str(payload.get("ir") or "")
     if fill_defaults or payload.get("preset") is not None:
@@ -154,6 +163,9 @@ async def api_start(payload: dict):
             aw_range=config["aw_range"],
             aw_q=config["aw_q"],
             aw_mix=config["aw_mix"],
+            crowd_scratch=config["crowd_scratch"],
+            crowd_octave=config["crowd_octave"],
+            crowd_sustain=config["crowd_sustain"],
         )
         session.start(config)
     except (ValueError, RuntimeError) as error:
