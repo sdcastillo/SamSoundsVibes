@@ -1,0 +1,211 @@
+/* Sam Castle chessboard theme. Loaded last, wins the cascade.
+   Palette only: navy #0B1F3A, mid navy #163354, gold #D4AF37,
+   black #111111, charcoal #2A2A2A, white #F7F7F7, muted red #B03A3A. */
+
+body, h1, h2, h3, button, input, select {
+  font-family: "Liberation Sans", Arial, sans-serif;
+}
+h1, h2, h3 { font-weight: 700; }
+body { background: #0B1F3A; color: #F7F7F7; }
+
+/* Play bar: stays navy, bold checker strip along the bottom */
+.play-bar {
+  background: #0B1F3A;
+  color: #F7F7F7;
+  border: 1px solid #2A2A2A;
+  border-top: 4px solid #D4AF37;
+  position: relative;
+  padding-bottom: 30px;
+}
+.play-bar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 18px;
+  border-radius: 0 0 14px 14px;
+  background: repeating-conic-gradient(#111111 0% 25%, #F7F7F7 0% 50%);
+  background-size: 18px 18px;
+}
+.play-bar h1, .play-bar .wordmark { color: #D4AF37; }
+.play-bar .wordmark { color: #D4AF37; }
+.castle-tag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  background: #D4AF37;
+  color: #111111;
+  font-weight: 700;
+  font-size: 0.8rem;
+  border: 1px solid #111111;
+  border-radius: 999px;
+}
+
+/* Status / errors: muted red only for stopped, clip, error */
+.pill.stopped, .pill.clip-pill { background: #B03A3A; color: #F7F7F7; }
+.error { color: #B03A3A; }
+
+/* Tuner stays navy */
+.tuner { background: #0B1F3A; color: #F7F7F7; border: 1px solid #2A2A2A; border-top: 4px solid #D4AF37; }
+.tuner h2 { color: #D4AF37; }
+
+/* While you play: off-white */
+.play-strip { background: #F7F7F7; color: #111111; border: 1px solid #0B1F3A; border-top: 4px solid #D4AF37; }
+.play-strip h2 { color: #0B1F3A; }
+.play-strip .gesture-latest, .play-strip .gesture-emotion, .play-strip .gesture-status { color: #111111; }
+.play-strip a { color: #0B1F3A; }
+
+/* Alternating tone cards */
+.tone-card { position: relative; overflow: hidden; }
+.tone-card > * { position: relative; z-index: 1; }
+.tone-card::before {
+  content: "";
+  display: block;
+  height: 18px;
+  opacity: 1;
+  background-size: 18px 18px;
+}
+.tone-card::after {
+  content: "";
+  position: absolute;
+  right: 6px; bottom: 4px;
+  width: 72px; height: 72px;
+  background: url("brand/rook.svg") center / contain no-repeat;
+  opacity: 0.06;
+  pointer-events: none;
+}
+.tone-cards .tone-card:nth-child(odd),
+.card-gain, .card-space, .card-pitch {
+  background: #F7F7F7;
+  color: #111111;
+  border: 1px solid #0B1F3A;
+  border-top: 4px solid #D4AF37;
+}
+.tone-cards .tone-card:nth-child(even),
+.card-tone, .card-wah, .card-cab, .card-meters {
+  background: #163354;
+  color: #F7F7F7;
+  border: 1px solid #2A2A2A;
+  border-top: 4px solid #D4AF37;
+}
+/* Meters is the 7th child but belongs to the navy set */
+.tone-cards .card-meters {
+  background: #163354;
+  color: #F7F7F7;
+  border: 1px solid #2A2A2A;
+  border-top: 4px solid #D4AF37;
+}
+.tone-cards .tone-card:nth-child(odd)::before,
+.card-gain::before, .card-space::before, .card-pitch::before {
+  background: repeating-conic-gradient(#111111 0% 25%, #F7F7F7 0% 50%);
+  background-size: 18px 18px;
+}
+.tone-cards .tone-card:nth-child(even)::before,
+.card-tone::before, .card-wah::before, .card-cab::before, .card-meters::before {
+  background: repeating-conic-gradient(#D4AF37 0% 25%, #0B1F3A 0% 50%);
+  background-size: 18px 18px;
+}
+.tone-cards .tone-card:nth-child(odd) h2,
+.card-gain h2, .card-space h2, .card-pitch h2 { color: #0B1F3A; }
+.tone-cards .tone-card:nth-child(even) h2,
+.card-tone h2, .card-wah h2, .card-cab h2, .card-meters h2 { color: #D4AF37; }
+
+/* Presets: off-white, readable form controls */
+.presets { background: #F7F7F7; color: #111111; border: 1px solid #0B1F3A; border-top: 4px solid #D4AF37; }
+.presets h2, .presets label { color: #0B1F3A; }
+.presets select, .presets input[type="search"], .presets input {
+  background: #F7F7F7; color: #111111; border: 1px solid #0B1F3A;
+}
+.presets select option { background: #F7F7F7; color: #111111; }
+
+/* Slider base */
+.tone-cards input[type="range"], .play-strip input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.tone-cards input[type="range"]::-webkit-slider-runnable-track,
+.play-strip input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 999px;
+}
+.tone-cards input[type="range"]::-moz-range-track,
+.play-strip input[type="range"]::-moz-range-track {
+  height: 8px; border-radius: 999px;
+}
+/* White cards and play strip: navy track, gold thumb, navy border */
+.tone-cards .tone-card:nth-child(odd) input[type="range"]::-webkit-slider-runnable-track,
+.card-gain input[type="range"]::-webkit-slider-runnable-track,
+.card-space input[type="range"]::-webkit-slider-runnable-track,
+.card-pitch input[type="range"]::-webkit-slider-runnable-track,
+.play-strip input[type="range"]::-webkit-slider-runnable-track { background: #0B1F3A; }
+.tone-cards .tone-card:nth-child(odd) input[type="range"]::-moz-range-track,
+.card-gain input[type="range"]::-moz-range-track,
+.card-space input[type="range"]::-moz-range-track,
+.card-pitch input[type="range"]::-moz-range-track,
+.play-strip input[type="range"]::-moz-range-track { background: #0B1F3A; }
+/* Navy cards: white track, gold thumb, black border */
+.tone-cards .tone-card:nth-child(even) input[type="range"]::-webkit-slider-runnable-track,
+.card-tone input[type="range"]::-webkit-slider-runnable-track,
+.card-wah input[type="range"]::-webkit-slider-runnable-track,
+.card-cab input[type="range"]::-webkit-slider-runnable-track { background: #F7F7F7; }
+.tone-cards .tone-card:nth-child(even) input[type="range"]::-moz-range-track,
+.card-tone input[type="range"]::-moz-range-track,
+.card-wah input[type="range"]::-moz-range-track,
+.card-cab input[type="range"]::-moz-range-track { background: #F7F7F7; }
+
+.tone-cards input[type="range"]::-webkit-slider-thumb, .play-strip input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 20px; height: 20px; margin-top: -6px;
+  background: #D4AF37;
+}
+.tone-cards input[type="range"]::-moz-range-thumb, .play-strip input[type="range"]::-moz-range-thumb {
+  width: 20px; height: 20px; background: #D4AF37; border-radius: 50%;
+}
+.tone-cards .tone-card:nth-child(odd) input[type="range"]::-webkit-slider-thumb,
+.card-gain input[type="range"]::-webkit-slider-thumb, .card-space input[type="range"]::-webkit-slider-thumb,
+.card-pitch input[type="range"]::-webkit-slider-thumb, .play-strip input[type="range"]::-webkit-slider-thumb { border: 2px solid #0B1F3A; }
+.tone-cards .tone-card:nth-child(odd) input[type="range"]::-moz-range-thumb,
+.card-gain input[type="range"]::-moz-range-thumb, .card-space input[type="range"]::-moz-range-thumb,
+.card-pitch input[type="range"]::-moz-range-thumb, .play-strip input[type="range"]::-moz-range-thumb { border: 2px solid #0B1F3A; }
+.tone-cards .tone-card:nth-child(even) input[type="range"]::-webkit-slider-thumb,
+.card-tone input[type="range"]::-webkit-slider-thumb, .card-wah input[type="range"]::-webkit-slider-thumb,
+.card-cab input[type="range"]::-webkit-slider-thumb { border: 2px solid #111111; }
+.tone-cards .tone-card:nth-child(even) input[type="range"]::-moz-range-thumb,
+.card-tone input[type="range"]::-moz-range-thumb, .card-wah input[type="range"]::-moz-range-thumb,
+.card-cab input[type="range"]::-moz-range-thumb { border: 2px solid #111111; }
+
+/* Per-card thumb shapes */
+.card-gain input[type="range"]::-webkit-slider-thumb { border-radius: 0; }
+.card-gain input[type="range"]::-moz-range-thumb { border-radius: 0; }
+.card-tone input[type="range"]::-webkit-slider-thumb { border-radius: 50%; }
+.card-tone input[type="range"]::-moz-range-thumb { border-radius: 50%; }
+.card-space input[type="range"]::-webkit-slider-thumb { border-radius: 2px; transform: rotate(45deg); }
+.card-space input[type="range"]::-moz-range-thumb { border-radius: 2px; transform: rotate(45deg); }
+.card-wah input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; }
+.card-wah input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; }
+.card-pitch input[type="range"]::-webkit-slider-thumb { border-radius: 50%; box-shadow: 0 0 0 3px #F7F7F7, 0 0 0 6px #0B1F3A; }
+.card-pitch input[type="range"]::-moz-range-thumb { border-radius: 50%; box-shadow: 0 0 0 3px #F7F7F7, 0 0 0 6px #0B1F3A; }
+.card-cab input[type="range"]::-webkit-slider-thumb { width: 30px; height: 18px; margin-top: -5px; border-radius: 4px; }
+.card-cab input[type="range"]::-moz-range-thumb { width: 30px; height: 18px; border-radius: 4px; }
+.card-meters meter { accent-color: #D4AF37; }
+
+/* Outputs */
+.tone-cards .tone-card:nth-child(odd) output, .card-gain output, .card-space output, .card-pitch output,
+.play-strip output { color: #0B1F3A; font-weight: 700; }
+.tone-cards .tone-card:nth-child(even) output, .card-tone output, .card-wah output, .card-cab output { color: #D4AF37; font-weight: 700; }
+
+/* LASER on the white Pitch card */
+.laser-btn, #laser-btn {
+  background: #2A2A2A; color: #F7F7F7;
+  border: 2px solid #D4AF37; font-weight: 700;
+}
+.laser-btn[aria-pressed="true"], #laser-btn[aria-pressed="true"] {
+  background: #D4AF37; color: #111111; border: 2px solid #111111; font-weight: 700;
+}
+
+/* Chrome overrides for teal leftovers (loaded last) */
+.tone-btn { background: #D4AF37; color: #111111; border: 1px solid #0B1F3A; font-weight: 700; }
+.practice-pill { background: #2A2A2A; color: #D4AF37; border: 1px solid #D4AF37; }
+.mode-tabs button[aria-selected="false"] { background: #2A2A2A; color: #F7F7F7; border: 1px solid #D4AF37; }
+.octave-down-btn[aria-pressed="true"] { background: #D4AF37; color: #111111; border: 1px solid #111111; }

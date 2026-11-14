@@ -50,7 +50,24 @@ button, input { font: inherit; color: inherit; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  background: #0B1F3A;
+  color: #F7F7F7;
+  border: 1px solid #2A2A2A;
+  border-top: 4px solid #D4AF37;
+  border-radius: 14px;
+  padding: 12px 12px 30px;
+  position: relative;
+  overflow: hidden;
 }
+.top::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 18px;
+  background: repeating-conic-gradient(#111111 0% 25%, #F7F7F7 0% 50%);
+  background-size: 18px 18px;
+}
+.top h1 { color: #F7F7F7; }
 
 .brand-row { display: flex; align-items: center; gap: 10px; }
 .brand-rook { width: 40px; height: 40px; border: 1px solid #D4AF37; border-radius: 6px; }
@@ -102,6 +119,17 @@ h2 { margin: 0; font-size: 18px; }
   flex-direction: column;
   gap: 14px;
 }
+/* DJ white, Octave navy, LASER white */
+.crowd .fx-card:nth-child(1) { background: #F7F7F7; color: #111111; border: 1px solid #0B1F3A; border-top: 4px solid #D4AF37; }
+.crowd .fx-card:nth-child(1) h2 { color: #0B1F3A; }
+.crowd .fx-card:nth-child(1) .fx-label p { color: #2A2A2A; }
+.crowd .fx-card:nth-child(2) { background: #163354; color: #F7F7F7; border: 1px solid #2A2A2A; border-top: 4px solid #D4AF37; }
+.crowd .fx-card:nth-child(2) h2 { color: #D4AF37; }
+.crowd .fx-card:nth-child(3) { background: #F7F7F7; color: #111111; border: 1px solid #0B1F3A; border-top: 4px solid #D4AF37; }
+.crowd .fx-card:nth-child(3) h2 { color: #0B1F3A; }
+.crowd .fx-card:nth-child(3) .fx-label p { color: #2A2A2A; }
+.crowd .fx-card:nth-child(3) .saber { background: #D4AF37; color: #111111; border: 2px solid #111111; }
+.crowd .fx-card:nth-child(3) .saber.on { background: #111111; color: #D4AF37; border-color: #D4AF37; }
 
 .fx-label p { margin: 4px 0 0; color: var(--muted); }
 
@@ -142,9 +170,10 @@ input[type="range"] {
 .note { margin: 0; color: var(--muted); font-size: 14px; }
 
 .cues {
-  background: var(--panel);
+  background: #0B1F3A;
+  color: #F7F7F7;
   border: 1px solid #2A2A2A;
-  border-left: 4px solid #D4AF37;
+  border-top: 4px solid #D4AF37;
   border-radius: 22px;
   padding: 16px;
   display: flex;
