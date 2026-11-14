@@ -24,6 +24,46 @@
       </header>
       <p id="status" class="status" role="status">Checking the amp…</p>
 
+      <section class="video-take" aria-label="Video Take">
+        <div class="fx-card video-take-card">
+          <div class="fx-label">
+            <h2>🎥 Video Take</h2>
+            <p>Guitar FX audio on the server + video on your phone → one MP4.</p>
+          </div>
+          <p id="vt-status" class="status vt-status" role="status">Video Takes: arm when the amp is running.</p>
+          <p id="vt-timer" class="vt-timer" aria-live="polite">0:00</p>
+          <video id="vt-preview" class="vt-preview" playsinline muted aria-hidden="true"></video>
+          <span class="vt-actions">
+            <button type="button" id="vt-record" class="vt-btn record">Record</button>
+            <button type="button" id="vt-stop" class="vt-btn stop" disabled>Stop</button>
+            <button type="button" id="vt-flip" class="step">Flip cam</button>
+          </span>
+          <details class="vt-fallback">
+            <summary>Use Camera app instead</summary>
+            <p class="vt-fallback-note">Arm the server take, record in the native Camera app, then upload the clip.</p>
+            <button type="button" id="vt-external" class="step">Arm for Camera app</button>
+            <input type="file" id="vt-external-file" accept="video/*" />
+          </details>
+          <div class="vt-result-wrap">
+            <video id="vt-result" class="vt-result" controls playsinline preload="metadata"></video>
+            <div class="vt-nudge">
+              <span>Sync nudge: <strong id="vt-nudge-ms">0 ms</strong></span>
+              <span class="vt-nudge-btns">
+                <button type="button" id="vt-nudge-coarse-minus" class="step">−100 ms</button>
+                <button type="button" id="vt-nudge-minus" class="step">−10 ms</button>
+                <button type="button" id="vt-nudge-plus" class="step">+10 ms</button>
+                <button type="button" id="vt-nudge-coarse-plus" class="step">+100 ms</button>
+              </span>
+            </div>
+            <span class="vt-actions">
+              <a id="vt-download" class="step" href="#" download>Download</a>
+              <button type="button" id="vt-share" class="step" disabled>Share</button>
+              <button type="button" id="vt-delete" class="step" disabled>Delete</button>
+            </span>
+          </div>
+        </div>
+      </section>
+
       <section class="crowd" aria-label="Crowd Fx">
         <div class="fx-card">
           <div class="fx-label">
@@ -107,5 +147,6 @@
       <p class="note">This page only steers the amp. The guitar is the Scarlett. You hear it in the headphones.</p>
     </div>
     <script type="module" src="/static/crowd/main.js?v=chess3"></script>
+    <script type="module" src="/static/crowd/video_take.js?v=1"></script>
   </body>
 </html>

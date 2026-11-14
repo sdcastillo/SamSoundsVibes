@@ -1940,6 +1940,11 @@ class FastAmp:
         self._rec_chunks = []
         self._rec_samples = 0
         self._rec_max_samples = int(self.rate * 300)
+        self._vt_lock = threading.Lock()
+        self._vt_active = False
+        self._vt_chunks: list = []
+        self._vt_samples = 0
+        self._vt_max_samples = int(self.rate * 600)
         self._wah_x1 = np.float32(0.0)
         self._wah_x2 = np.float32(0.0)
         self._wah_y1 = np.float32(0.0)
@@ -2942,6 +2947,38 @@ class FastAmp:
                 "seconds": round(float(self._rec_samples) / float(self.rate), 2) if self.rate else 0.0,
             }
 
+    def start_video_take_recording(self):
+        with self._vt_lock:
+            self._vt_chunks = []
+            self._vt_samples = 0
+            self._vt_active = True
+
+    def stop_video_take_recording(self):
+        with self._vt_lock:
+            self._vt_active = False
+            chunks = list(self._vt_chunks)
+            self._vt_chunks = []
+            self._vt_samples = 0
+        if not chunks:
+            return b"", 0.0
+        mono = np.concatenate(chunks, axis=0).astype(np.float32)
+        pcm = np.clip(mono * 32767.0, -32768.0, 32767.0).astype(np.int16)
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(int(self.rate))
+            wf.writeframes(pcm.tobytes())
+        duration = float(mono.shape[0]) / float(self.rate)
+        return buf.getvalue(), round(duration, 3)
+
+    def video_take_status(self):
+        with self._vt_lock:
+            return {
+                "active": bool(self._vt_active),
+                "seconds": round(float(self._vt_samples) / float(self.rate), 2) if self.rate else 0.0,
+            }
+
     def _apply_wah(self, source):
         mix = float(np.clip(self.wah_mix, 0.0, 1.0))
         if mix <= 1e-4:
@@ -3594,6 +3631,12 @@ class FastAmp:
             if peak > 0.98:
                 ears *= np.float32(0.98 / peak)
                 self._latch_flag("_out_clip_hold", "out_clip", True, 0, 0.4)
+        if self._vt_active:
+            with self._vt_lock:
+                if self._vt_active and self._vt_samples < self._vt_max_samples:
+                    mono = ((ears[:, 0] + ears[:, 1]) * np.float32(0.5)).astype(np.float32)
+                    self._vt_chunks.append(mono.copy())
+                    self._vt_samples += int(mono.shape[0])
         self.publish_obs(ears)
         if headset and channels > 1:
             block = self.headset_block(ears)
@@ -4229,6 +4272,19 @@ class AmpSession:
             if not self.amp:
                 return b"", 0.0, ""
             return self.amp.stop_recording()
+
+    def start_video_take_audio(self) -> bool:
+        with self._lock:
+            if not self.amp or not self.amp.running:
+                return False
+            self.amp.start_video_take_recording()
+            return True
+
+    def stop_video_take_audio(self):
+        with self._lock:
+            if not self.amp:
+                return b"", 0.0
+            return self.amp.stop_video_take_recording()
 
     def apply_params(self, **kwargs):
         with self._lock:

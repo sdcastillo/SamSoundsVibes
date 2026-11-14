@@ -21,6 +21,8 @@ STATIC = ROOT / "static"
 SITE = REPO_ROOT / "site"
 RECORDINGS = ROOT / "recordings"
 RECORDINGS.mkdir(parents=True, exist_ok=True)
+VIDEO_TAKES = ROOT / "video_takes"
+VIDEO_TAKES.mkdir(parents=True, exist_ok=True)
 VALID_TAKE_PARTS = ("rhythm", "lead", "solo", "bass", "vocals")
 
 
@@ -33,7 +35,7 @@ def _env_port():
 
 
 try:
-    from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+    from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
     from fastapi.responses import FileResponse, JSONResponse
     from fastapi.staticfiles import StaticFiles
     import uvicorn
@@ -54,7 +56,17 @@ except ImportError as error:
     )
     raise SystemExit(1) from error
 
+from video_take import (  # noqa: E402
+    MAX_UPLOAD_BYTES,
+    VideoTakeStore,
+    estimate_clock_offset_ms,
+    new_take_id,
+    probe_duration_seconds,
+    validate_take_id,
+)
+
 app = FastAPI(title="SamSounds Guitar Amp")
+video_store = VideoTakeStore(VIDEO_TAKES)
 session = AmpSession()
 _controller_lock = threading.Lock()
 _controller_proc = None
@@ -537,6 +549,16 @@ async def ws_control(websocket: WebSocket):
             if kind == "ping":
                 await websocket.send_json({"type": "status", **_with_controller(session.status())})
                 continue
+            if kind == "video_ping":
+                t_client = float(message.get("client_ms") or 0.0)
+                await websocket.send_json(
+                    {
+                        "type": "video_pong",
+                        "server_ms": time.time() * 1000.0,
+                        "client_ms": t_client,
+                    }
+                )
+                continue
             if kind == "params":
                 if session.running:
                     try:
@@ -660,6 +682,199 @@ def _list_takes():
                 }
                 break
     return takes
+
+
+@app.post("/api/video/ping")
+def api_video_ping(payload: dict):
+    t_client = float(payload.get("client_ms") or 0.0)
+    return {"server_ms": time.time() * 1000.0, "client_ms": t_client}
+
+
+@app.post("/api/video/sync")
+def api_video_sync(payload: dict):
+    samples = payload.get("samples") or []
+    if not isinstance(samples, list):
+        return JSONResponse(status_code=400, content={"error": "samples must be a list"})
+    offset_ms, rtt_ms = estimate_clock_offset_ms(samples)
+    return {"offset_ms": round(offset_ms, 3), "rtt_ms": round(rtt_ms, 3)}
+
+
+def _video_take_view(take_id: str) -> dict:
+    meta = video_store.load_meta(take_id)
+    if not meta:
+        return {}
+    mp4 = video_store.take_dir(take_id) / "take.mp4"
+    out = dict(meta)
+    out["take_id"] = take_id
+    out["ready"] = mp4.is_file()
+    if mp4.is_file():
+        out["mp4_url"] = f"/api/video/{take_id}/take.mp4"
+        out["duration_s"] = probe_duration_seconds(mp4)
+    return out
+
+
+@app.post("/api/video/start")
+async def api_video_start(payload: dict):
+    if not session.running:
+        return JSONResponse(status_code=409, content={"error": "Start the amp first, then arm a video take."})
+    source = str(payload.get("source") or "browser").strip().lower()
+    if source not in ("browser", "external"):
+        source = "browser"
+    take_id = new_take_id()
+    audio_start_ms = time.time() * 1000.0
+    clock_offset_ms = float(payload.get("clock_offset_ms") or 0.0)
+    amp_capturing = session.start_video_take_audio()
+    meta = {
+        "take_id": take_id,
+        "source": source,
+        "audio_start_server_ms": audio_start_ms,
+        "clock_offset_ms": clock_offset_ms,
+        "nudge_ms": 0.0,
+        "video_start_server_ms": audio_start_ms,
+        "muxed": False,
+    }
+    video_store.save_meta(take_id, meta)
+    return {
+        "ok": True,
+        "take_id": take_id,
+        "audio_start_server_ms": audio_start_ms,
+        "amp_capturing": amp_capturing,
+    }
+
+
+@app.post("/api/video/{take_id}/stop")
+async def api_video_stop(take_id: str, payload: dict = None):
+    payload = payload or {}
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    meta = video_store.load_meta(take_id)
+    if not meta:
+        return JSONResponse(status_code=404, content={"error": "Take not found"})
+    wav_bytes, duration = session.stop_video_take_audio()
+    directory = video_store.take_dir(take_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    if wav_bytes:
+        (directory / "audio_raw.wav").write_bytes(wav_bytes)
+        meta["audio_duration_s"] = duration
+    if payload.get("client_video_start_ms") is not None:
+        offset = float(meta.get("clock_offset_ms") or 0.0)
+        client_ms = float(payload.get("client_video_start_ms"))
+        meta["video_start_server_ms"] = client_ms + offset
+    meta["audio_stop_ms"] = time.time() * 1000.0
+    video_store.save_meta(take_id, meta)
+    return {"ok": True, "take": _video_take_view(take_id), "audio_duration_s": duration}
+
+
+@app.post("/api/video/{take_id}/upload")
+async def api_video_upload(
+    take_id: str,
+    file: UploadFile = File(...),
+    client_video_start_ms: float | None = Form(default=None),
+):
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    meta = video_store.load_meta(take_id)
+    if not meta:
+        return JSONResponse(status_code=404, content={"error": "Take not found"})
+    ext = Path(file.filename or "video.webm").suffix.lower()
+    if ext not in (".webm", ".mp4", ".mov", ".mkv"):
+        ext = ".webm"
+    directory = video_store.take_dir(take_id)
+    target = directory / f"video{ext}"
+    written = 0
+    try:
+        with target.open("wb") as handle:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > MAX_UPLOAD_BYTES:
+                    handle.close()
+                    target.unlink(missing_ok=True)
+                    return JSONResponse(status_code=413, content={"error": "Video file too large"})
+                handle.write(chunk)
+    except OSError as error:
+        return JSONResponse(status_code=500, content={"error": f"Could not save upload: {error}"})
+    if client_video_start_ms is not None:
+        offset = float(meta.get("clock_offset_ms") or 0.0)
+        meta["video_start_server_ms"] = float(client_video_start_ms) + offset
+    meta["video_upload_bytes"] = written
+    video_store.save_meta(take_id, meta)
+    raw_audio = directory / "audio_raw.wav"
+    if not raw_audio.is_file():
+        wav_bytes, duration = session.stop_video_take_audio()
+        if wav_bytes:
+            raw_audio.write_bytes(wav_bytes)
+            meta["audio_duration_s"] = duration
+            video_store.save_meta(take_id, meta)
+    try:
+        video_store.mux_take(take_id)
+    except Exception as error:
+        return JSONResponse(status_code=500, content={"error": f"Mux failed: {error}"})
+    return {"ok": True, "take": _video_take_view(take_id)}
+
+
+@app.get("/api/video/{take_id}")
+def api_video_status(take_id: str):
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    view = _video_take_view(take_id)
+    if not view:
+        return JSONResponse(status_code=404, content={"error": "Take not found"})
+    return view
+
+
+@app.post("/api/video/{take_id}/nudge")
+async def api_video_nudge(take_id: str, payload: dict):
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    meta = video_store.load_meta(take_id)
+    if not meta:
+        return JSONResponse(status_code=404, content={"error": "Take not found"})
+    step = float(payload.get("shift_ms") or 0.0)
+    meta["nudge_ms"] = float(meta.get("nudge_ms") or 0.0) + step
+    video_store.save_meta(take_id, meta)
+    try:
+        video_store.mux_take(take_id)
+    except Exception as error:
+        return JSONResponse(status_code=500, content={"error": f"Remux failed: {error}"})
+    return {"ok": True, "take": _video_take_view(take_id), "nudge_ms": meta["nudge_ms"]}
+
+
+@app.delete("/api/video/{take_id}")
+def api_video_delete(take_id: str):
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    video_store.drop_take(take_id)
+    return {"ok": True}
+
+
+@app.get("/api/video/{take_id}/take.mp4")
+def api_video_file(take_id: str):
+    try:
+        take_id = validate_take_id(take_id)
+    except ValueError as error:
+        return JSONResponse(status_code=400, content={"error": str(error)})
+    target = video_store.take_dir(take_id) / "take.mp4"
+    if not target.is_file():
+        return JSONResponse(status_code=404, content={"error": "MP4 not ready"})
+    return FileResponse(
+        target,
+        media_type="video/mp4",
+        filename=f"video-take-{take_id}.mp4",
+        headers={"Accept-Ranges": "bytes", "Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/takes")
