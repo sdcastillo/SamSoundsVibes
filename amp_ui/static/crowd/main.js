@@ -107,10 +107,34 @@ async function poll() {
 
 const cueStatus = document.querySelector("#cue-status");
 const cueLatest = document.querySelector("#cue-latest");
+const cueEmoji = document.querySelector("#cue-emoji");
+const cueEmotion = document.querySelector("#cue-emotion");
 const cueCopy = document.querySelector("#cue-copy");
 const cueMap = document.querySelector("#cue-map");
 const cueIdle = "Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.";
 let latestCueText = "";
+let latestCueEmoji = "";
+let lastCueKey = null;
+
+function feelCategory(feel) {
+  const f = String(feel || "").toLowerCase();
+  if (f.indexOf("major") >= 0 || f.indexOf("bright") >= 0) return "major";
+  if (f.indexOf("minor") >= 0 || f.indexOf("heavy") >= 0) return "minor";
+  if (f.indexOf("calm") >= 0) return "calm";
+  if (f.indexOf("plain") >= 0) return "plain";
+  return "";
+}
+
+function vibrateForFeel(feel) {
+  const patterns = { major: [60], minor: [180], calm: [40, 60, 40], plain: [30, 40, 30] };
+  const pattern = patterns[feelCategory(feel)];
+  if (!pattern) return;
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch (error) {}
+}
 
 function paintCueMap(rows) {
   if (!cueMap || !rows) return;
@@ -123,6 +147,9 @@ function paintCueMap(rows) {
       td.textContent = row[key] || "";
       tr.appendChild(td);
     });
+    const emotionTd = document.createElement("td");
+    emotionTd.textContent = ((row.emoji || "") + " " + (row.emotion || "")).trim();
+    tr.appendChild(emotionTd);
     cueMap.appendChild(tr);
   });
 }
@@ -132,7 +159,17 @@ function paintCues(data) {
   const cues = (data && data.cues) || [];
   const latest = cues.length ? cues[cues.length - 1] : null;
   latestCueText = latest ? latest.text : "";
+  latestCueEmoji = latest ? (latest.emoji || "") : "";
   if (cueLatest) cueLatest.textContent = latestCueText || "—";
+  if (cueEmoji) cueEmoji.textContent = latest ? (latest.emoji || "🎸") : "";
+  if (cueEmotion) {
+    cueEmotion.textContent = latest
+      ? ((latest.emoji || "") + " " + (latest.emotion || "")).trim()
+      : "";
+  }
+  const cueKey = latest ? ((latest.time || "") + "\t" + latestCueText) : "";
+  if (latest && lastCueKey !== null && cueKey !== lastCueKey) vibrateForFeel(latest.feel);
+  if (latest) lastCueKey = cueKey;
   if (cueMap) {
     cueMap.querySelectorAll("tr").forEach((row) => {
       row.classList.toggle("is-current", Boolean(latestCueText) && row.dataset.cue === latestCueText);
@@ -155,7 +192,7 @@ if (cueCopy) {
   cueCopy.addEventListener("click", async () => {
     if (!latestCueText) return;
     try {
-      await navigator.clipboard.writeText(latestCueText);
+      await navigator.clipboard.writeText(latestCueEmoji ? latestCueText + " " + latestCueEmoji : latestCueText);
       cueCopy.textContent = "Copied";
       setTimeout(() => { cueCopy.textContent = "Copy"; }, 1200);
     } catch (error) {

@@ -120,26 +120,37 @@ def api_devices():
 
 
 GESTURE_MAP = [
-    {"play": "E A D", "cue": "status update", "tab": "e|--0--5--10--|"},
-    {"play": "G B E", "cue": "next chapter", "tab": "e|--3--7--12--|"},
-    {"play": "A C E", "cue": "next field guide promo draft", "tab": "e|--5--8--12--|"},
-    {"play": "E G B", "cue": "quick security check", "tab": "e|--0--3--7---|"},
-    {"play": "D F# A", "cue": "election forecast summary", "tab": "D|--0--4--7---|"},
-    {"play": "C E G", "cue": "keep going", "tab": "e|--8--12--15-|"},
-    {"play": "G B D", "cue": "next", "tab": "e|--3--7--10--|"},
-    {"play": "A C# E", "cue": "show me", "tab": "e|--5--9--12--|"},
-    {"play": "E G# B", "cue": "fix it", "tab": "e|--0--4--7---|"},
-    {"play": "D F A", "cue": "render", "tab": "D|--0--3--7---|"},
-    {"play": "B D F#", "cue": "pause", "tab": "e|--7--10--14-|"},
-    {"play": "Hold E2 ~1.5s", "cue": "status update", "tab": "E|--0--|"},
-    {"play": "Hold A2 ~1.5s", "cue": "next chapter", "tab": "A|--0--|"},
-    {"play": "Hold D3 ~1.5s", "cue": "start recording", "tab": "D|--0--|"},
-    {"play": "Hold G3 ~1.5s", "cue": "next field guide promo draft", "tab": "G|--0--|"},
-    {"play": "Hold B3 ~1.5s", "cue": "quick security check", "tab": "B|--0--|"},
-    {"play": "Hold E4 ~1.5s", "cue": "election forecast summary", "tab": "e|--0--|"},
-    {"play": "E picked 3 times", "cue": "yes", "tab": "e|--0--0--0--|"},
-    {"play": "B picked 3 times", "cue": "no", "tab": "B|--0--0--0--|"},
+    {"play": "E A D", "cue": "status update", "tab": "e|--0--5--10--|", "emoji": "🟢", "emotion": "steady", "feel": "bright (major chord)"},
+    {"play": "G B E", "cue": "next chapter", "tab": "e|--3--7--12--|", "emoji": "📖", "emotion": "hopeful", "feel": "bright (major chord)"},
+    {"play": "A C E", "cue": "next field guide promo draft", "tab": "e|--5--8--12--|", "emoji": "🌿", "emotion": "curious", "feel": "heavy (minor chord)"},
+    {"play": "E G B", "cue": "quick security check", "tab": "e|--0--3--7---|", "emoji": "🛡️", "emotion": "cautious", "feel": "heavy (minor chord)"},
+    {"play": "D F# A", "cue": "election forecast summary", "tab": "D|--0--4--7---|", "emoji": "🗳️", "emotion": "tense", "feel": "bright (major chord)"},
+    {"play": "C E G", "cue": "keep going", "tab": "e|--8--12--15-|", "emoji": "💪", "emotion": "encouraged", "feel": "bright (major chord)"},
+    {"play": "G B D", "cue": "next", "tab": "e|--3--7--10--|", "emoji": "➡️", "emotion": "moving on", "feel": "bright (major chord)"},
+    {"play": "A C# E", "cue": "show me", "tab": "e|--5--9--12--|", "emoji": "👀", "emotion": "curious", "feel": "bright (major chord)"},
+    {"play": "E G# B", "cue": "fix it", "tab": "e|--0--4--7---|", "emoji": "🛠️", "emotion": "determined", "feel": "bright (major chord)"},
+    {"play": "D F A", "cue": "render", "tab": "D|--0--3--7---|", "emoji": "🎨", "emotion": "creative", "feel": "heavy (minor chord)"},
+    {"play": "B D F#", "cue": "pause", "tab": "e|--7--10--14-|", "emoji": "🌙", "emotion": "resting", "feel": "heavy (minor chord)"},
+    {"play": "Hold E2 ~1.5s", "cue": "status update", "tab": "E|--0--|", "emoji": "🟢", "emotion": "steady", "feel": "calm (one held note)"},
+    {"play": "Hold A2 ~1.5s", "cue": "next chapter", "tab": "A|--0--|", "emoji": "📖", "emotion": "hopeful", "feel": "calm (one held note)"},
+    {"play": "Hold D3 ~1.5s", "cue": "start recording", "tab": "D|--0--|", "emoji": "🔴", "emotion": "focused", "feel": "calm (one held note)"},
+    {"play": "Hold G3 ~1.5s", "cue": "next field guide promo draft", "tab": "G|--0--|", "emoji": "🌿", "emotion": "curious", "feel": "calm (one held note)"},
+    {"play": "Hold B3 ~1.5s", "cue": "quick security check", "tab": "B|--0--|", "emoji": "🛡️", "emotion": "cautious", "feel": "calm (one held note)"},
+    {"play": "Hold E4 ~1.5s", "cue": "election forecast summary", "tab": "e|--0--|", "emoji": "🗳️", "emotion": "tense", "feel": "calm (one held note)"},
+    {"play": "E picked 3 times", "cue": "yes", "tab": "e|--0--0--0--|", "emoji": "✅", "emotion": "glad", "feel": "plain (same note three times)"},
+    {"play": "B picked 3 times", "cue": "no", "tab": "B|--0--0--0--|", "emoji": "✋", "emotion": "firm", "feel": "plain (same note three times)"},
 ]
+
+_CUE_BY_TEXT = {}
+for _row in GESTURE_MAP:
+    _CUE_BY_TEXT.setdefault(_row["cue"], _row)
+
+
+def _cue_enrichment(text):
+    row = _CUE_BY_TEXT.get(text)
+    if row is None:
+        return {"emoji": "🎸", "emotion": "listening", "feel": ""}
+    return {"emoji": row["emoji"], "emotion": row["emotion"], "feel": row["feel"]}
 
 
 def _guitar_controller_home() -> Path:
@@ -183,7 +194,19 @@ def _forward_newest_cue(payload):
             _share_state["seen_key"] = key
     if not changed or not webhook:
         return payload
-    body = json.dumps({"text": text, "time": stamp, "source": "guitar"}).encode("utf-8")
+    enrichment = _cue_enrichment(text)
+    emoji = newest.get("emoji") or enrichment["emoji"]
+    emotion = newest.get("emotion") or enrichment["emotion"]
+    body = json.dumps(
+        {
+            "text": text,
+            "time": stamp,
+            "source": "guitar",
+            "emoji": emoji,
+            "emotion": emotion,
+            "message": f"{text} {emoji}",
+        }
+    ).encode("utf-8")
     request = urllib.request.Request(
         webhook,
         data=body,
@@ -230,7 +253,7 @@ def _gesture_payload():
         text = text.strip()
         if not stamp or not text:
             continue
-        cues.append({"time": stamp, "text": text})
+        cues.append({"time": stamp, "text": text, **_cue_enrichment(text)})
     payload["cues"] = cues[-12:]
     return payload
 

@@ -429,6 +429,39 @@ meter {
   flex: 0 0 auto;
 }
 
+.gesture-emoji {
+  font-size: 3rem;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.gesture-latest-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.gesture-latest-text .gesture-latest {
+  flex: none;
+}
+
+.gesture-emotion {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+#gesture-cue-area {
+  border-radius: 12px;
+  padding: 8px;
+  transition: background-color 0.9s ease;
+}
+
+#gesture-cue-area.flash-major { background: rgba(216, 159, 88, 0.45); transition: background-color 0.12s ease; }
+#gesture-cue-area.flash-minor { background: rgba(74, 144, 217, 0.45); transition: background-color 0.12s ease; }
+#gesture-cue-area.flash-calm { background: rgba(88, 185, 120, 0.38); transition: background-color 0.12s ease; }
+#gesture-cue-area.flash-plain { background: rgba(180, 180, 180, 0.32); transition: background-color 0.12s ease; }
+
 .gesture-table-wrap {
   overflow-x: auto;
 }

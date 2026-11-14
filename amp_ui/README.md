@@ -8,13 +8,15 @@ Run `bash scripts/start-amp-ui.sh`, then press Start. Start plays the headphones
 
 The same page shows the controller's cues from ~/guitar_controller/commands.log and does not listen to the guitar itself.
 
+Every cue carries an emoji and an emotion word, so the feeling of the chord can be read without hearing it: for example, `keep going` is 💪 encouraged and `pause` is 🌙 resting. `GET /api/gestures` returns that mapping on each row of its `map` (with `emoji`, `emotion`, and a `feel` string such as `bright (major chord)` or `heavy (minor chord)`) and on each parsed cue, looked up by cue text (an unknown cue is 🎸 listening). The webhook described below also sends `emoji` and `emotion`, plus a chat-ready `message` field of `"<text> <emoji>"`. The Copy buttons on the amp and Crowd Fx pages copy that same `"<cue> <emoji>"` string, so pasting into chat sends the words and the emoji together.
+
 ## Share and install
 
 The public landing page is `/music` (https://www.predictiveInsightsAI.com/music when that host points at this app). The download page is `/download`. Linux works today. Windows and macOS are not supported yet.
 
 The tested guitar input is the Scarlett Solo. If it is absent, the amp picks the first class-compliant USB input whose name matches a common interface. Those other names are best-effort.
 
-A gesture can leave the machine two ways. `POST /api/share` with `{"webhook":"https://..."}` stores a URL for this process (an empty string clears it). When something polls `/api/gestures` and the newest cue changed, the server POSTs `{"text","time","source":"guitar"}` to that webhook so an LLM or another app can receive it. `python3 riff_control.py --type` still pastes the cue at the focused cursor, and the amp page Copy button fills the clipboard.
+A gesture can leave the machine two ways. `POST /api/share` with `{"webhook":"https://..."}` stores a URL for this process (an empty string clears it). When something polls `/api/gestures` and the newest cue changed, the server POSTs `{"text","time","source":"guitar","emoji","emotion","message"}` to that webhook so an LLM or another app can receive it, with `message` as `"<text> <emoji>"` ready for chat. `python3 riff_control.py --type` still pastes the cue at the focused cursor, and the amp page Copy button fills the clipboard.
 
 Headphones are the system default PipeWire sink when `output_device` and `pw_sink` are left empty. Set `pw_sink` to send the amp to another PipeWire sink. Set `output_device` and leave `pw_sink` empty for direct ALSA playback on that device.
 

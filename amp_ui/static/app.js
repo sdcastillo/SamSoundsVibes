@@ -804,10 +804,38 @@
 
   const gestureStatus = document.querySelector("#gesture-status");
   const gestureLatest = document.querySelector("#gesture-latest");
+  const gestureEmoji = document.querySelector("#gesture-emoji");
+  const gestureEmotion = document.querySelector("#gesture-emotion");
+  const gestureCueArea = document.querySelector("#gesture-cue-area");
   const gestureCopy = document.querySelector("#gesture-copy");
   const gestureBody = document.querySelector("#gesture-map-body");
   const gestureIdle = "Start the guitar controller with python3 riff_control.py. Cues will show up here. The amp still plays in the headphones.";
   let latestCueText = "";
+  let latestCueEmoji = "";
+  let lastCueKey = null;
+  let gestureFlashTimer = null;
+
+  function feelCategory(feel) {
+    const f = String(feel || "").toLowerCase();
+    if (f.indexOf("major") >= 0 || f.indexOf("bright") >= 0) return "major";
+    if (f.indexOf("minor") >= 0 || f.indexOf("heavy") >= 0) return "minor";
+    if (f.indexOf("calm") >= 0) return "calm";
+    if (f.indexOf("plain") >= 0) return "plain";
+    return "";
+  }
+
+  function flashGestureCue(feel) {
+    if (!gestureCueArea) return;
+    const category = feelCategory(feel);
+    if (!category) return;
+    gestureCueArea.classList.remove("flash-major", "flash-minor", "flash-calm", "flash-plain");
+    void gestureCueArea.offsetWidth;
+    gestureCueArea.classList.add("flash-" + category);
+    if (gestureFlashTimer) clearTimeout(gestureFlashTimer);
+    gestureFlashTimer = setTimeout(function () {
+      gestureCueArea.classList.remove("flash-major", "flash-minor", "flash-calm", "flash-plain");
+    }, 1200);
+  }
 
   function paintGestureMap(rows) {
     if (!gestureBody || !rows || !rows.length) return;
@@ -820,6 +848,9 @@
         td.textContent = row[key] || "";
         tr.appendChild(td);
       });
+      const emotionTd = document.createElement("td");
+      emotionTd.textContent = ((row.emoji || "") + " " + (row.emotion || "")).trim();
+      tr.appendChild(emotionTd);
       gestureBody.appendChild(tr);
     });
   }
@@ -836,7 +867,17 @@
     const cues = (data && data.cues) || [];
     const latest = cues.length ? cues[cues.length - 1] : null;
     latestCueText = latest ? latest.text : "";
+    latestCueEmoji = latest ? (latest.emoji || "") : "";
     if (gestureLatest) gestureLatest.textContent = latestCueText || "—";
+    if (gestureEmoji) gestureEmoji.textContent = latest ? (latest.emoji || "🎸") : "";
+    if (gestureEmotion) {
+      gestureEmotion.textContent = latest
+        ? ((latest.emoji || "") + " " + (latest.emotion || "")).trim()
+        : "";
+    }
+    const cueKey = latest ? ((latest.time || "") + "\t" + latestCueText) : "";
+    if (latest && lastCueKey !== null && cueKey !== lastCueKey) flashGestureCue(latest.feel);
+    if (latest) lastCueKey = cueKey;
     highlightGesture(latestCueText);
     if (gestureStatus) {
       gestureStatus.textContent = data && data.listening
@@ -857,16 +898,17 @@
   if (gestureCopy) {
     gestureCopy.addEventListener("click", function () {
       if (!latestCueText) return;
+      const chatReady = latestCueEmoji ? latestCueText + " " + latestCueEmoji : latestCueText;
       const done = function () {
         gestureCopy.textContent = "Copied";
         setTimeout(function () { gestureCopy.textContent = "Copy"; }, 1200);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(latestCueText).then(done).catch(function () {});
+        navigator.clipboard.writeText(chatReady).then(done).catch(function () {});
         return;
       }
       const area = document.createElement("textarea");
-      area.value = latestCueText;
+      area.value = chatReady;
       document.body.appendChild(area);
       area.select();
       try { document.execCommand("copy"); done(); } catch (e) {}

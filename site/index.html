@@ -59,6 +59,12 @@
       </div>
     </section>
 
+    <section id="why-guitar-emoji">
+      <h2>Why a guitar, why emoji</h2>
+      <p>Typing is hard with limited motor control, so the guitar is the keyboard. A shape on the strings sends a short message instead of a line typed letter by letter.</p>
+      <p>Chords carry feeling. A major chord can feel bright and a minor chord can feel heavy, but a reader who is deaf or cannot hear tone will not get that from the words alone. So each gesture ships with an emoji and an emotion word — for example, “keep going 💪” with the word “encouraged.” The phone can buzz the feeling too, with a short buzz for a bright chord and a longer one for a heavy chord.</p>
+    </section>
+
     <section id="demo">
       <h2>Sam demonstrating the amp</h2>
       <div class="player" id="demo-slot">
@@ -83,7 +89,7 @@
     <section id="share">
       <h2>Three ways a gesture leaves the guitar</h2>
       <ol class="uses">
-        <li><strong>Webhook.</strong> While the amp UI is running, <code>POST /api/share</code> with <code>{"webhook":"https://..."}</code>. An empty string clears it. Each time <code>/api/gestures</code> is polled and the newest cue has changed, this server POSTs <code>{"text","time","source":"guitar"}</code> to that URL. An LLM or another app can receive the gesture there. <code>GET /api/share</code> reports the stored webhook, the last successful send, and the last error.</li>
+        <li><strong>Webhook.</strong> While the amp UI is running, <code>POST /api/share</code> with <code>{"webhook":"https://..."}</code>. An empty string clears it. Each time <code>/api/gestures</code> is polled and the newest cue has changed, this server POSTs <code>{"text","time","source":"guitar","emoji","emotion","message"}</code> to that URL, where <code>message</code> is the cue plus its emoji, ready for chat. An LLM or another app can receive the gesture there. <code>GET /api/share</code> reports the stored webhook, the last successful send, and the last error.</li>
         <li><strong>Cursor and clipboard.</strong> Tick “Type gestures at my cursor” on the amp page before pressing Start and each cue is typed where the cursor is. Otherwise cues only appear on the page or go to the webhook. The Copy button on the amp page fills the clipboard.</li>
         <li><strong>Sound.</strong> Audio plays to the system default, which is the headphones when that is the default device, or to another output the amp already accepts. Leave <code>pw_sink</code> empty to follow the system default PipeWire sink. Set <code>pw_sink</code> to a PipeWire sink name when you want a different one. Set <code>output_device</code> and leave <code>pw_sink</code> empty for direct ALSA playback on that device.</li>
       </ol>

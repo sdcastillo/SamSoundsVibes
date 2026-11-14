@@ -151,6 +151,27 @@ input[type="range"] {
   -webkit-user-select: text;
 }
 
+.cue-latest-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cue-emoji {
+  font-size: 52px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.cue-latest-text { flex: 1; min-width: 0; }
+
+.cue-emotion {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 700;
+}
+
 #cue-copy { min-height: 64px; background: #3a2418; }
 
 .cue-scroll {
