@@ -878,6 +878,10 @@ def _stream_fir(samples, kernel, state):
 # The impulse is already energy-normalized; this leaves room for the tone
 # stack, the Haas pair, and delay feedback to sum without crossing full scale.
 POST_CAB_GAIN = np.float32(0.5)
+# Dtar acoustics hit the L1 cap harder than electric IRs, so their trimmed impulse
+# leaves much less energy after convolution. Makeup keeps Signature jazz volumes near
+# electric presets without touching the shared energy/L1 normalization.
+DTAR_POST_CAB_MAKEUP = np.float32(6.75)
 
 
 def _output_limit(samples, ceiling=None):
@@ -2451,7 +2455,10 @@ class FastAmp:
         mixed = (np.float32(1.0) - mix) * source + mix * heard
         # Fixed headroom, not a per-block peak duck. Ducking the block to fit
         # a hot impulse changes gain every 5 ms and clicks.
-        return (mixed * POST_CAB_GAIN).astype(np.float32)
+        trim = POST_CAB_GAIN
+        if name and "Dtar" in name:
+            trim = np.float32(float(trim) * float(DTAR_POST_CAB_MAKEUP))
+        return (mixed * trim).astype(np.float32)
 
     def source(self, indata):
         if indata.shape[1] < 2:
