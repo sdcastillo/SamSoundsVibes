@@ -17,6 +17,9 @@ const vtNudgeMinus = document.querySelector("#vt-nudge-minus");
 const vtNudgePlus = document.querySelector("#vt-nudge-plus");
 const vtNudgeCoarseMinus = document.querySelector("#vt-nudge-coarse-minus");
 const vtNudgeCoarsePlus = document.querySelector("#vt-nudge-coarse-plus");
+const vtRecordTop = document.querySelector("#vt-record-top");
+const vtTakeSection = document.querySelector("#video-take");
+const vtTakeCard = document.querySelector(".video-take-card");
 
 let clockOffsetMs = 0;
 let takeId = null;
@@ -78,6 +81,28 @@ function setRecordingUi(active) {
   if (vtRecord) vtRecord.disabled = active;
   if (vtStop) vtStop.disabled = !active;
   if (vtExternal) vtExternal.disabled = active;
+  if (vtRecordTop) {
+    vtRecordTop.textContent = active ? "🎥 Recording… tap to view" : "🎥 Record Video";
+    vtRecordTop.classList.toggle("is-recording", active);
+  }
+}
+
+function isVideoTakeRecording() {
+  return Boolean(mediaRecorder && mediaRecorder.state === "recording");
+}
+
+function pulseVideoTakeCard() {
+  if (!vtTakeCard) return;
+  vtTakeCard.classList.remove("vt-pulse");
+  void vtTakeCard.offsetWidth;
+  vtTakeCard.classList.add("vt-pulse");
+  window.setTimeout(() => vtTakeCard.classList.remove("vt-pulse"), 1400);
+}
+
+function scrollToVideoTake() {
+  if (!vtTakeSection) return;
+  vtTakeSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  pulseVideoTakeCard();
 }
 
 async function startTake(source = "browser") {
@@ -288,6 +313,29 @@ if (vtShare) {
     }
   });
 }
+
+function handleDeepLinkHash() {
+  if (location.hash !== "#video-take") return;
+  window.setTimeout(scrollToVideoTake, 80);
+}
+
+if (vtRecordTop) {
+  vtRecordTop.addEventListener("click", () => {
+    if (isVideoTakeRecording() || (vtStop && !vtStop.disabled)) {
+      scrollToVideoTake();
+      return;
+    }
+    if (vtRecord && !vtRecord.disabled) {
+      vtRecord.click();
+      scrollToVideoTake();
+      return;
+    }
+    scrollToVideoTake();
+  });
+}
+
+handleDeepLinkHash();
+window.addEventListener("hashchange", handleDeepLinkHash);
 
 setRecordingUi(false);
 paintStatus("Video Takes: arm when the amp is running.");

@@ -1007,7 +1007,10 @@ def index():
 
 @app.get("/crowd")
 def crowd_fx():
-    return FileResponse(STATIC / "crowd" / "index.html", headers={"Cache-Control": "no-cache"})
+    return FileResponse(
+        STATIC / "crowd" / "index.html",
+        headers={"Cache-Control": "no-cache, must-revalidate", "Pragma": "no-cache"},
+    )
 
 
 @app.get("/music")

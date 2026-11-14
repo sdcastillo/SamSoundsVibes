@@ -23,3 +23,29 @@ def test_crowd_video_take_js_wires_api():
     assert "/api/video/" in js and "/upload" in js
     assert "client_video_start_ms" in js
     assert "nudge" in js
+
+
+def test_crowd_top_record_video_button_and_anchor():
+    html = (REPO / "amp_ui/static/crowd/index.html").read_text(encoding="utf-8")
+    assert 'id="vt-record-top"' in html
+    assert "Record Video" in html
+    assert 'id="video-take"' in html
+    assert "chess9" in html
+    assert "video_take.js?v=9" in html
+
+
+def test_crowd_top_button_wires_to_card_record():
+    js = (REPO / "amp_ui/static/crowd/video_take.js").read_text(encoding="utf-8")
+    assert "vt-record-top" in js
+    assert "vtRecord.click()" in js
+    assert "video-take" in js
+    assert "scrollToVideoTake" in js or "scrollIntoView" in js
+
+
+def test_crowd_html_cache_bust_and_server_no_cache():
+    html = (REPO / "amp_ui/static/crowd/index.html").read_text(encoding="utf-8")
+    assert "?v=chess9" in html or "chess9" in html
+    server = (REPO / "amp_ui/server.py").read_text(encoding="utf-8")
+    crowd_block = server.split("def crowd_fx")[1].split("def ", 1)[0]
+    assert "no-cache" in crowd_block
+    assert "must-revalidate" in crowd_block

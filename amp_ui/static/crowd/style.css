@@ -346,9 +346,54 @@ input[type="range"] {
   font-weight: 800;
 }
 
+.vt-top-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.vt-record-top {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 14px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(180deg, #c0392b 0%, #922b21 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.28);
+}
+
+.vt-record-top.is-recording {
+  background: linear-gradient(180deg, #163354 0%, #0b1f3a 100%);
+  border-color: #f1c40f;
+}
+
+.vt-top-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .video-take-card {
   border: 1px solid var(--gold);
   background: var(--panel);
+}
+
+.video-take-card.vt-pulse {
+  animation: vt-card-pulse 1.2s ease-out 1;
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@keyframes vt-card-pulse {
+  0% { outline-color: #fff; }
+  50% { outline-color: var(--gold); }
+  100% { outline-color: transparent; }
 }
 
 .vt-status { margin: 8px 0; font-size: 15px; }

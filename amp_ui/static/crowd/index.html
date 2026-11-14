@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#0B1F3A" />
     <title>Crowd Fx · Sam Castle</title>
     <link rel="icon" href="/static/brand/rook.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/crowd/style.css?v=chess4" />
+    <link rel="stylesheet" href="/static/crowd/style.css?v=chess9" />
   </head>
   <body>
     <div class="app">
@@ -24,7 +24,14 @@
       </header>
       <p id="status" class="status" role="status">Checking the amp…</p>
 
-      <section class="video-take" aria-label="Video Take">
+      <div class="vt-top-cta">
+        <button type="button" id="vt-record-top" class="vt-record-top">
+          🎥 Record Video
+        </button>
+        <p class="vt-top-hint">Guitar FX on the PC + camera on your phone → one synced clip.</p>
+      </div>
+
+      <section id="video-take" class="video-take" aria-label="Video Take">
         <div class="fx-card video-take-card">
           <div class="fx-label">
             <h2>🎥 Video Take</h2>
@@ -146,7 +153,7 @@
       </section>
       <p class="note">This page only steers the amp. The guitar is the Scarlett. You hear it in the headphones.</p>
     </div>
-    <script type="module" src="/static/crowd/main.js?v=chess3"></script>
-    <script type="module" src="/static/crowd/video_take.js?v=1"></script>
+    <script type="module" src="/static/crowd/main.js?v=chess9"></script>
+    <script type="module" src="/static/crowd/video_take.js?v=9"></script>
   </body>
 </html>
