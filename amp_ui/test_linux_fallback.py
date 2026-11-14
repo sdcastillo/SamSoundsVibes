@@ -24,6 +24,70 @@ PACTL_SOURCES = (
     "2\talsa_input.usb-Focusrite_Scarlett_Solo-00.analog-stereo\tPipeWire\ts32le 2ch 48000Hz\n"
 )
 
+MIC_NAME = "alsa_input.usb-Focusrite_Scarlett_Solo_3rd_Gen-00.input-1"
+INST_NAME = "alsa_input.usb-Focusrite_Scarlett_Solo_3rd_Gen-00.input-2"
+DIRECT_NAME = "alsa_input.usb-Focusrite_Scarlett_Solo_3rd_Gen-00.Direct_Scarlett_Solo_USB"
+
+PACTL_SCARLETT_SPLIT_SHORT = (
+    f"0\t{MIC_NAME}\tPipeWire\ts32le 2ch 48000Hz\n"
+    f"1\t{INST_NAME}\tPipeWire\ts32le 2ch 48000Hz\n"
+    f"2\t{DIRECT_NAME}\tPipeWire\ts32le 2ch 48000Hz\n"
+)
+
+PACTL_SCARLETT_SPLIT_FULL = f"""Source #0
+\tName: {MIC_NAME}
+\tDescription: Input 1 Mic - Scarlett Solo (3rd Gen.)
+\tProperties:
+\t\tnode.description = "Input 1 Mic - Scarlett Solo (3rd Gen.)"
+\t\tdevice.product.name = "Scarlett Solo 3rd Gen"
+
+Source #1
+\tName: {INST_NAME}
+\tDescription: Input 2 Inst/Line - Scarlett Solo (3rd Gen.)
+\tProperties:
+\t\tnode.description = "Input 2 Inst/Line - Scarlett Solo (3rd Gen.)"
+\t\tdevice.product.name = "Scarlett Solo 3rd Gen"
+
+Source #2
+\tName: {DIRECT_NAME}
+\tDescription: Direct Scarlett Solo USB - Scarlett Solo (3rd Gen.)
+\tProperties:
+\t\tnode.description = "Direct Scarlett Solo USB - Scarlett Solo (3rd Gen.)"
+\t\tdevice.product.name = "Scarlett Solo 3rd Gen"
+"""
+
+PACTL_SCARLETT_MIC_DIRECT_SHORT = (
+    f"0\t{MIC_NAME}\tPipeWire\ts32le 2ch 48000Hz\n"
+    f"1\t{DIRECT_NAME}\tPipeWire\ts32le 2ch 48000Hz\n"
+)
+
+PACTL_SCARLETT_MIC_DIRECT_FULL = f"""Source #0
+\tName: {MIC_NAME}
+\tDescription: Input 1 Mic - Scarlett Solo (3rd Gen.)
+\tProperties:
+\t\tnode.description = "Input 1 Mic - Scarlett Solo (3rd Gen.)"
+\t\tdevice.product.name = "Scarlett Solo 3rd Gen"
+
+Source #1
+\tName: {DIRECT_NAME}
+\tDescription: Direct Scarlett Solo USB - Scarlett Solo (3rd Gen.)
+\tProperties:
+\t\tnode.description = "Direct Scarlett Solo USB - Scarlett Solo (3rd Gen.)"
+\t\tdevice.product.name = "Scarlett Solo 3rd Gen"
+"""
+
+
+def _fake_pactl_scarlett_split(short_text, full_text):
+    def _fake_pactl(*args, **kwargs):
+        argv = args[0] if args else kwargs.get("args")
+        if len(argv) >= 4 and argv[:4] == ["pactl", "list", "short", "sources"]:
+            return subprocess.CompletedProcess(argv, 0, short_text, "")
+        if len(argv) >= 3 and argv[:3] == ["pactl", "list", "sources"]:
+            return subprocess.CompletedProcess(argv, 0, full_text, "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    return _fake_pactl
+
 HOSTAPIS = [{"name": "ALSA"}, {"name": "PulseAudio"}]
 
 DEVICES = [
@@ -60,6 +124,36 @@ class _DummyStream:
 
     def __exit__(self, exc_type, exc, tb):
         return False
+
+
+def test_resolve_pulse_guitar_source_prefers_inst_line_over_mic():
+    with (
+        mock.patch.object(engine.sys, "platform", "linux"),
+        mock.patch(
+            "guitar_amp_engine.subprocess.run",
+            side_effect=_fake_pactl_scarlett_split(
+                PACTL_SCARLETT_SPLIT_SHORT,
+                PACTL_SCARLETT_SPLIT_FULL,
+            ),
+        ),
+    ):
+        picked = engine.resolve_pulse_guitar_source()
+    assert picked == INST_NAME
+
+
+def test_resolve_pulse_guitar_source_direct_beats_mic_without_inst():
+    with (
+        mock.patch.object(engine.sys, "platform", "linux"),
+        mock.patch(
+            "guitar_amp_engine.subprocess.run",
+            side_effect=_fake_pactl_scarlett_split(
+                PACTL_SCARLETT_MIC_DIRECT_SHORT,
+                PACTL_SCARLETT_MIC_DIRECT_FULL,
+            ),
+        ),
+    ):
+        picked = engine.resolve_pulse_guitar_source()
+    assert picked == DIRECT_NAME
 
 
 def test_input_stream_channels_scarlett_solo_two_channels():
@@ -254,6 +348,8 @@ def test_amp_session_linux_input_all_fail_raises():
 
 def main():
     tests = [
+        test_resolve_pulse_guitar_source_prefers_inst_line_over_mic,
+        test_resolve_pulse_guitar_source_direct_beats_mic_without_inst,
         test_input_stream_channels_scarlett_solo_two_channels,
         test_auto_select_scarlett_pulse_when_alsa_stale,
         test_open_linux_input_stream_pulse_fallback,

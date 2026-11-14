@@ -157,6 +157,49 @@ def _pulse_fallback_input_error(exc):
     return "error opening inputstream" in msg or "error opening input stream" in msg
 
 
+def _parse_pactl_list_sources_metadata(stdout):
+    """Map Pulse source ``Name:`` values to a lowercase metadata blob for ranking."""
+    by_name = {}
+    current_name = None
+    blobs = []
+    for line in stdout.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Source #"):
+            if current_name is not None:
+                by_name[current_name] = " ".join(blobs)
+            current_name = None
+            blobs = []
+            continue
+        if stripped.startswith("Name:"):
+            current_name = stripped.split(":", 1)[1].strip()
+            blobs.append(current_name)
+            continue
+        if current_name is None:
+            continue
+        if stripped.startswith("Description:"):
+            blobs.append(stripped.split(":", 1)[1].strip())
+        elif "node.description" in stripped or "device.product.name" in stripped:
+            blobs.append(stripped)
+    if current_name is not None:
+        by_name[current_name] = " ".join(blobs)
+    return by_name
+
+
+def _pactl_source_metadata_by_name():
+    try:
+        result = subprocess.run(
+            ["pactl", "list", "sources"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if result.returncode != 0 or not (result.stdout or "").strip():
+        return {}
+    return _parse_pactl_list_sources_metadata(result.stdout)
+
+
 def resolve_pulse_guitar_source(prefer_query=None):
     """Pick a Pulse/PipeWire capture source (never a monitor)."""
     if _is_windows():
@@ -179,26 +222,52 @@ def resolve_pulse_guitar_source(prefer_query=None):
     if not sources:
         return None
 
+    metadata = _pactl_source_metadata_by_name()
+
     prefer = (prefer_query or "").strip().lower()
     if prefer and prefer not in ("auto", "scarlett"):
         for name in sources:
-            if prefer in name.lower():
+            blob = f"{name} {metadata.get(name, '')}".lower()
+            if prefer in name.lower() or prefer in blob:
                 return name
 
     def rank(name):
+        meta = metadata.get(name, "")
+        combined = f"{name} {meta}".lower()
         lower = name.lower()
         score = 0
-        if "solo" in lower and ("scarlett" in lower or "focusrite" in lower):
+        if "solo" in combined and ("scarlett" in combined or "focusrite" in combined):
             score += 100
-        elif "scarlett" in lower or "focusrite" in lower:
+        elif "scarlett" in combined or "focusrite" in combined:
             score += 80
-        elif _matches_usb_interface(name):
+        elif _matches_usb_interface(name) or _matches_usb_interface(meta):
             score += 40
-        if "built-in" in lower or "builtin" in lower or "internal" in lower:
-            score -= 50
+        if any(
+            tok in combined
+            for tok in ("inst", "input 2", "input_2", "aux1", "hi-z", "guitar")
+        ):
+            score += 60
+        elif any(tok in combined for tok in ("direct", "analog-stereo", "pro-input")):
+            score += 30
+        if any(tok in combined for tok in ("input 1", "input_1")):
+            score -= 40
+        elif (
+            "mic" in combined
+            and ("scarlett" in combined or "focusrite" in combined)
+            and "inst" not in combined
+        ):
+            score -= 40
+        if any(
+            tok in combined for tok in ("built-in", "builtin", "internal", "headset")
+        ):
+            score -= 80
         return score
 
-    usb = [name for name in sources if _matches_usb_interface(name)]
+    usb = [
+        name
+        for name in sources
+        if _matches_usb_interface(name) or _matches_usb_interface(metadata.get(name, ""))
+    ]
     pool = usb if usb else sources
     pool.sort(key=lambda name: (-rank(name), name))
     return pool[0] if pool else None
@@ -250,6 +319,7 @@ def _open_linux_input_stream(input_device, input_channels, rate, blocksize, call
 
     last_error = alsa_error
     if pw_src:
+        print(f"Pulse/PipeWire source: {pw_src}")
         os.environ["PULSE_SOURCE"] = pw_src
 
     for dev_index, dev_info in candidates:
@@ -443,6 +513,7 @@ def auto_select_scarlett(direction, min_channels=1, prefer_substrings=None):
         pw_src = resolve_pulse_guitar_source()
         pw_dev = _find_pulse_or_pipewire_input()
         if pw_src and pw_dev is not None:
+            print(f"Pulse/PipeWire source: {pw_src}")
             os.environ["PULSE_SOURCE"] = pw_src
             return pw_dev
     raise RuntimeError(
