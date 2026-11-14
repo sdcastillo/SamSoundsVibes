@@ -62,6 +62,56 @@ class _DummyStream:
         return False
 
 
+def test_input_stream_channels_scarlett_solo_two_channels():
+    info = {
+        "name": "Scarlett Solo USB: Audio (hw:0,0)",
+        "max_input_channels": 2,
+    }
+    assert engine.input_stream_channels(info) == 2
+
+
+def test_auto_select_scarlett_pulse_when_alsa_stale():
+    stale_devices = [
+        {
+            "name": "HDA Intel PCH: ALC892 Analog (hw:1,0)",
+            "hostapi": 0,
+            "max_input_channels": 2,
+            "max_output_channels": 2,
+        },
+        {
+            "name": "pulse",
+            "hostapi": 1,
+            "max_input_channels": 32,
+            "max_output_channels": 32,
+        },
+    ]
+
+    def _fake_pactl(*args, **kwargs):
+        argv = args[0] if args else kwargs.get("args")
+        if len(argv) >= 4 and argv[:4] == ["pactl", "list", "short", "sources"]:
+            return subprocess.CompletedProcess(argv, 0, PACTL_SOURCES, "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    old_pulse = os.environ.pop("PULSE_SOURCE", None)
+    try:
+        with (
+            mock.patch.object(engine.sys, "platform", "linux"),
+            mock.patch.object(engine.sd, "query_hostapis", return_value=HOSTAPIS),
+            mock.patch.object(engine.sd, "query_devices", side_effect=_mock_query_devices(stale_devices)),
+            mock.patch("guitar_amp_engine.subprocess.run", side_effect=_fake_pactl),
+        ):
+            idx = engine.auto_select_scarlett("input", 1)
+        assert idx == 1
+        assert os.environ.get("PULSE_SOURCE") == (
+            "alsa_input.usb-Focusrite_Scarlett_Solo-00.analog-stereo"
+        )
+    finally:
+        if old_pulse is None:
+            os.environ.pop("PULSE_SOURCE", None)
+        else:
+            os.environ["PULSE_SOURCE"] = old_pulse
+
+
 def test_open_linux_input_stream_pulse_fallback():
     alsa_err = RuntimeError("Error opening InputStream: Device unavailable [PaErrorCode -9985]")
     calls = []
@@ -89,7 +139,7 @@ def test_open_linux_input_stream_pulse_fallback():
         ):
             stream, label = engine._open_linux_input_stream(
                 0,
-                1,
+                2,
                 48000,
                 512,
                 lambda *a, **k: None,
@@ -204,6 +254,8 @@ def test_amp_session_linux_input_all_fail_raises():
 
 def main():
     tests = [
+        test_input_stream_channels_scarlett_solo_two_channels,
+        test_auto_select_scarlett_pulse_when_alsa_stale,
         test_open_linux_input_stream_pulse_fallback,
         test_amp_session_linux_input_fallback_updates_name,
         test_amp_session_linux_input_all_fail_raises,

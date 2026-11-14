@@ -18,6 +18,22 @@ import numpy as np
 import sounddevice as sd
 
 
+def refresh_portaudio():
+    """Re-scan PortAudio devices (USB replug / PipeWire grabbing hw after reboot)."""
+    if getattr(sd, "_mock_skip_refresh", False):
+        return
+    qd = getattr(sd, "query_devices", None)
+    if qd is not None and type(qd).__name__ in ("Mock", "MagicMock"):
+        return
+    if not (hasattr(sd, "_terminate") and hasattr(sd, "_initialize")):
+        return
+    try:
+        sd._terminate()
+        sd._initialize()
+    except Exception:
+        pass
+
+
 def list_devices():
     devices = sd.query_devices()
     apis = sd.query_hostapis()
@@ -29,6 +45,7 @@ def list_devices():
 
 
 def list_devices_json():
+    refresh_portaudio()
     devices = sd.query_devices()
     apis = sd.query_hostapis()
     rows = []
@@ -77,19 +94,14 @@ def _channel_count(device, direction):
 def input_stream_channels(input_info):
     """PortAudio channel count for capture — never exceed max_input_channels.
 
-    Scarlett Solo has one instrument input; opening 2 channels raises
-    "Error opening input stream, invalid number of channels".
+    Scarlett Solo on Linux reports in:2 (ch1 mic / ch2 Inst); capture both when
+    available so FastAmp can use indata[:, 1] for guitar. Some hosts only allow 1.
     """
     max_in = int(input_info.get("max_input_channels") or 0)
     if max_in < 1:
         raise RuntimeError(
             f"Device {input_info.get('name', '?')!r} reports no input channels."
         )
-    name = str(input_info.get("name", "")).lower()
-    if name in ("pulse", "pipewire"):
-        return min(2, max_in)
-    if "scarlett" in name and "solo" in name:
-        return 1
     return min(2, max_in)
 
 
@@ -211,6 +223,12 @@ def _linux_pw_input_device_candidates():
     return ordered
 
 
+def _find_pulse_or_pipewire_input():
+    """PortAudio device index for PulseAudio or PipeWire capture."""
+    candidates = _linux_pw_input_device_candidates()
+    return candidates[0][0] if candidates else None
+
+
 def _open_linux_input_stream(input_device, input_channels, rate, blocksize, callback, input_query=None):
     """Open ALSA capture; fall back to Pulse/PipeWire when the hw device is busy."""
     input_info = sd.query_devices(input_device)
@@ -235,26 +253,32 @@ def _open_linux_input_stream(input_device, input_channels, rate, blocksize, call
         os.environ["PULSE_SOURCE"] = pw_src
 
     for dev_index, dev_info in candidates:
-        ch = min(2, int(dev_info.get("max_input_channels") or 1))
-        for latency in (0.021, None):
-            try:
-                kwargs = {
-                    "device": dev_index,
-                    "samplerate": rate,
-                    "blocksize": blocksize,
-                    "channels": ch,
-                    "dtype": "float32",
-                    "callback": callback,
-                }
-                if latency is not None:
-                    kwargs["latency"] = latency
-                stream = sd.InputStream(**kwargs)
-                label = f"PipeWire/Pulse: {pw_src or dev_info['name']} ({ch} ch)"
-                return stream, label
-            except Exception as error:
-                last_error = error
-                if latency == 0.021:
-                    continue
+        max_ch = min(2, int(dev_info.get("max_input_channels") or 1))
+        ch_attempts = [max_ch]
+        if max_ch == 2:
+            ch_attempts.append(1)
+        for ch in ch_attempts:
+            for latency in (0.021, None):
+                try:
+                    kwargs = {
+                        "device": dev_index,
+                        "samplerate": rate,
+                        "blocksize": blocksize,
+                        "channels": ch,
+                        "dtype": "float32",
+                        "callback": callback,
+                    }
+                    if latency is not None:
+                        kwargs["latency"] = latency
+                    stream = sd.InputStream(**kwargs)
+                    label = f"PipeWire/Pulse: {pw_src or dev_info['name']} ({ch} ch)"
+                    return stream, label
+                except Exception as error:
+                    last_error = error
+                    if _is_invalid_channels_error(error) and ch != ch_attempts[-1]:
+                        break
+                    if latency == 0.021:
+                        continue
     raise last_error
 
 
@@ -415,6 +439,12 @@ def auto_select_scarlett(direction, min_channels=1, prefer_substrings=None):
     fallback = _first_class_compliant_usb(direction, min_channels, api_names)
     if fallback is not None:
         return fallback
+    if direction == "input":
+        pw_src = resolve_pulse_guitar_source()
+        pw_dev = _find_pulse_or_pipewire_input()
+        if pw_src and pw_dev is not None:
+            os.environ["PULSE_SOURCE"] = pw_src
+            return pw_dev
     raise RuntimeError(
         "No Focusrite Scarlett ALSA device found, and no class-compliant USB interface "
         "matched a known name (Focusrite, Behringer, MOTU, PreSonus, SSL, Audient, "
@@ -550,6 +580,7 @@ def resolve_audio_devices(config):
     Input is an explicit audio filter or Scarlett Solo auto-detect.
     Output index is None when playback goes to a PipeWire sink (the Linux default).
     """
+    refresh_portaudio()
     pw_sink = effective_pw_sink(config)
     meta = {
         "auto_detected": False,
