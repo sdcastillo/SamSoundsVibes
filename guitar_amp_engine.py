@@ -1422,69 +1422,90 @@ def _build_laser_hold_numba():
 
 
 def _laser_hold_core_fast():
-    """Return numba core if available, else None."""
+    """Return the numba LASER core callable, or None if disabled or unavailable.
+
+    _LASER_HOLD_FAST is tri-state: None (not built yet), False (tried and failed),
+    or the compiled function. Never return bare False — bool is not None.
+    """
     global _LASER_HOLD_FAST
     if _LASER_NUMBA_DISABLED:
         return None
-    if _LASER_HOLD_FAST is not None:
-        return _LASER_HOLD_FAST
-    try:
-        _LASER_HOLD_FAST = _build_laser_hold_numba()
-    except ImportError:
-        _LASER_HOLD_FAST = False
     if _LASER_HOLD_FAST is False:
         return None
+    if callable(_LASER_HOLD_FAST):
+        return _LASER_HOLD_FAST
+    try:
+        built = _build_laser_hold_numba()
+    except Exception:
+        _LASER_HOLD_FAST = False
+        return None
+    if not callable(built):
+        _LASER_HOLD_FAST = False
+        return None
+    _LASER_HOLD_FAST = built
     return _LASER_HOLD_FAST
+
+
+def laser_numba_active():
+    return _laser_hold_core_fast() is not None
 
 
 def laser_render_backend_label():
     if _LASER_NUMBA_DISABLED:
         return "python (SAMS_NO_NUMBA=1)"
-    if _laser_hold_core_fast() is not None:
+    if laser_numba_active():
         return "numba"
     return "python (numba not installed)"
 
 
 def warmup_laser_numba(blocksize=256, rate=48000):
     """JIT-compile the LASER hold path before the audio callback runs (no-op without numba)."""
-    core = _laser_hold_core_fast()
-    if core is None:
-        return
-    n = max(64, int(blocksize))
-    source = np.zeros(n, dtype=np.float32)
-    out = np.zeros(n, dtype=np.float32)
-    loop = np.ones(512, dtype=np.float32) * np.float32(0.02)
-    comb_bufs = [np.zeros(64, dtype=np.float32) for _ in range(4)]
-    comb_idx = np.zeros(4, dtype=np.int64)
-    comb_lp = np.zeros(4, dtype=np.float32)
-    ap_x = [np.zeros(32, dtype=np.float32) for _ in range(2)]
-    ap_y = [np.zeros(32, dtype=np.float32) for _ in range(2)]
-    ap_idx = np.zeros(2, dtype=np.int64)
-    core(
-        source,
-        out,
-        loop,
-        512,
-        0,
-        0.0,
-        0.05,
-        comb_bufs,
-        comb_idx,
-        comb_lp,
-        0.84,
-        0.28,
-        ap_x,
-        ap_y,
-        ap_idx,
-        0.5,
-        0.55,
-        1.0,
-        0,
-        32,
-        0,
-        32,
-        False,
-    )
+    try:
+        core = _laser_hold_core_fast()
+        if core is None:
+            return
+        n = max(64, int(blocksize))
+        source = np.zeros(n, dtype=np.float32)
+        out = np.zeros(n, dtype=np.float32)
+        loop = np.ones(512, dtype=np.float32) * np.float32(0.02)
+        comb_bufs = [np.zeros(64, dtype=np.float32) for _ in range(4)]
+        comb_idx = np.zeros(4, dtype=np.int64)
+        comb_lp = np.zeros(4, dtype=np.float32)
+        ap_x = [np.zeros(32, dtype=np.float32) for _ in range(2)]
+        ap_y = [np.zeros(32, dtype=np.float32) for _ in range(2)]
+        ap_idx = np.zeros(2, dtype=np.int64)
+        core(
+            source,
+            out,
+            loop,
+            512,
+            0,
+            0.0,
+            0.05,
+            comb_bufs,
+            comb_idx,
+            comb_lp,
+            0.84,
+            0.28,
+            ap_x,
+            ap_y,
+            ap_idx,
+            0.5,
+            0.55,
+            1.0,
+            0,
+            32,
+            0,
+            32,
+            False,
+        )
+    except Exception as error:
+        global _LASER_HOLD_FAST
+        _LASER_HOLD_FAST = False
+        print(
+            f"LASER numba warmup failed ({type(error).__name__}: {error}); Python fallback for hold.",
+            flush=True,
+        )
 
 
 def _pulse_duplex_device_index():
@@ -4121,7 +4142,15 @@ class AmpSession:
         amp.pending.retarget_for_blocksize(blocksize)
         amp.obs_pending.retarget_for_blocksize(blocksize)
         print(f"LASER hold render: {laser_render_backend_label()}", flush=True)
-        warmup_laser_numba(blocksize=blocksize, rate=rate)
+        try:
+            warmup_laser_numba(blocksize=blocksize, rate=rate)
+        except Exception as error:
+            global _LASER_HOLD_FAST
+            _LASER_HOLD_FAST = False
+            print(
+                f"LASER warmup skipped ({type(error).__name__}: {error}); amp will use Python hold.",
+                flush=True,
+            )
         use_duplex = (
             not _is_windows()
             and pw_sink
