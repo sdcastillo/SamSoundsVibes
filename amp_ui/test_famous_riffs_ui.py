@@ -21,6 +21,19 @@ def test_practice_js_loads_riff_tabs_and_uses_api_preset():
     assert "Switch to this FX" in js
 
 
+def test_famous_riff_tab_rendered_verbatim_no_reorder():
+    """Tab text must be shown as stored (high e on top); no split/reverse in JS."""
+    js = (REPO / "amp_ui/static/practice.js").read_text(encoding="utf-8")
+    assert "pre.textContent = entry.tab" in js
+    idx = js.find("initFamousRiffs")
+    assert idx >= 0
+    block = js[idx : idx + 6000]
+    assert "entry.tab" in block
+    assert "split" not in block or "riff_tabs.json" in block
+    # Must not reverse string lines when rendering the ASCII tab
+    assert ".reverse(" not in block
+
+
 def test_practice_css_famous_riff_tab_contrast():
     css = (REPO / "amp_ui/static/practice.css").read_text(encoding="utf-8")
     assert ".famous-riff-tab-wrap" in css

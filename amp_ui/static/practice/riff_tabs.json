@@ -6,23 +6,55 @@
       "song": "Ain't Talkin' 'Bout Love",
       "artist": "Van Halen",
       "riff_name": "Main riff",
-      "tuning": "Standard E",
-      "key": "E",
+      "tuning": "E♭ standard",
+      "key": "A minor",
       "tempo_bpm": 132,
       "difficulty": "Medium",
-      "tip": "Down-pick the power chords; let the phaser move — don't add extra swing.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|--9--9--9--9------------|\nD|--9--9--9--9--7--7------|\nA|--7--7--7--7--7--7------|\nE|--0--------0--5--5------|"
+      "tip": "Tracked E♭; power-chug on open low string (sounds E♭) with 5th on A/D — add 1 fret if you stay in standard E.",
+      "riff_pitches": [
+        "D#2",
+        "A#2",
+        "D#3",
+        "A#2",
+        "D#3",
+        "D#2",
+        "A#2",
+        "D#3",
+        "A#2",
+        "D#3",
+        "F#2",
+        "G#2",
+        "D#3",
+        "G#3",
+        "G#2",
+        "D#3",
+        "G#3"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|-----------------2--2---|\nD|--2--2--2--2----2--2----|\nA|--2--2--2--2----0--0----|\nE|--0-----0---3-----------|"
     },
     {
       "preset_slot": 221,
       "song": "Panama",
       "artist": "Van Halen",
       "riff_name": "Intro hook",
-      "tuning": "Standard E",
-      "key": "E",
+      "tuning": "E♭ standard",
+      "key": "E major",
       "tempo_bpm": 144,
       "difficulty": "Medium",
-      "tip": "Palm-mute the low E bursts; alternate pick the chugs evenly.",
+      "tip": "VH tracked E♭; palm-mute the low-string chug before the slide to fret 3.",
+      "riff_pitches": [
+        "D#2",
+        "A#2",
+        "D#2",
+        "A#2",
+        "D#2",
+        "A#2",
+        "D#2",
+        "A#2",
+        "D#2",
+        "F#2",
+        "D#2"
+      ],
       "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|------------------------|\nA|--2--2--2--2------------|\nE|--0--0--0--0--0--3--0---|"
     },
     {
@@ -34,32 +66,65 @@
       "key": "F# minor",
       "tempo_bpm": 138,
       "difficulty": "Hard",
-      "tip": "Keep the pull-off snappy; palm-mute between the F#5 hits.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|--4--4--4---------------|\nA|--4--4--4--2--0---------|\nE|--2--------2--2--0------|"
+      "tip": "All down-picks; F# pedal on low E fret 2. Pull-off on A snaps back to the pedal tone.",
+      "riff_pitches": [
+        "F#2",
+        "C#3",
+        "F#3",
+        "F#2",
+        "C#3",
+        "F#3",
+        "B2",
+        "E3",
+        "A2",
+        "D3"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|--4--4--4--2--0---------|\nA|--4--4--4--2--0---------|\nE|--2--2--2---------------|"
     },
     {
       "preset_slot": 223,
       "song": "Always With Me, Always With You",
       "artist": "Joe Satriani",
       "riff_name": "Theme",
-      "tuning": "Standard E",
+      "tuning": "E♭ standard",
       "key": "B minor",
       "tempo_bpm": 100,
       "difficulty": "Medium",
-      "tip": "Legato through the 7h9 pull; light touch, singing sustain.",
-      "tab": "e|--7h9--7--5--7---------|\nB|-----------8--7-------|\nG|--7--------7--7-------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
+      "tip": "Studio E♭; singing melody on the top three strings—light legato, minimal vibrato.",
+      "riff_pitches": [
+        "C#4",
+        "A#4",
+        "C5",
+        "A#4",
+        "G#4",
+        "C#4",
+        "F#4",
+        "A#4",
+        "C#4",
+        "F4"
+      ],
+      "tab": "e|--7h9p7--5--7-----------|\nB|-----------8--7---------|\nG|--7--------7--7---------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
     },
     {
       "preset_slot": 224,
       "song": "For the Love of God",
       "artist": "Steve Vai",
       "riff_name": "Opening motif",
-      "tuning": "Standard E",
+      "tuning": "E♭ standard",
       "key": "E minor",
       "tempo_bpm": 72,
       "difficulty": "Hard",
-      "tip": "Vibrato behind the beat; let swells breathe before the bend.",
-      "tab": "e|--0h3p0-----------------|\nB|--------3--1--0---------|\nG|--0----------0----------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
+      "tip": "E♭ master take; hammer the 3rd-fret G on high e, then let the B-string answer fall softly.",
+      "riff_pitches": [
+        "F#3",
+        "D#4",
+        "F#4",
+        "D#4",
+        "C#4",
+        "B3",
+        "A#3"
+      ],
+      "tab": "e|--0h3p0-----------------|\nB|----------3--1--0-------|\nG|--0---------------------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
     },
     {
       "preset_slot": 226,
@@ -67,11 +132,25 @@
       "artist": "Queen (Brian May)",
       "riff_name": "Harmony hook",
       "tuning": "Standard E",
-      "key": "E",
+      "key": "E major",
       "tempo_bpm": 120,
       "difficulty": "Medium",
-      "tip": "Use delay repeats as part of the rhythm; pick evenly in triplets.",
-      "tab": "e|--12--12--10--12--------|\nB|--12--12--10--12--------|\nG|--9---9---9---9---------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
+      "tip": "Delay fills the gaps—pick the e/B octaves cleanly; G string holds the pedal 9th fret.",
+      "riff_pitches": [
+        "E4",
+        "B4",
+        "E5",
+        "E4",
+        "B4",
+        "E5",
+        "E4",
+        "A4",
+        "D5",
+        "E4",
+        "B4",
+        "E5"
+      ],
+      "tab": "e|--12--12--10--12---------|\nB|--12--12--10--12---------|\nG|--9---9---9---9----------|\nD|-------------------------|\nA|-------------------------|\nE|-------------------------|"
     },
     {
       "preset_slot": 227,
@@ -79,11 +158,23 @@
       "artist": "Aerosmith",
       "riff_name": "Intro riff",
       "tuning": "Standard E",
-      "key": "C",
+      "key": "E major",
       "tempo_bpm": 116,
       "difficulty": "Medium",
-      "tip": "Classic 'walk' groove — accent beats 1 and 3, swing the dead notes.",
-      "tab": "e|------------------------|\nB|-----------1--1---------|\nG|--2--2--2----------------|\nD|--2--2--2--2--2---------|\nA|--0--0--0--3--3---------|\nE|------------------------|"
+      "tip": "Open E pedal; chromatic walk on the A string (0–2–3) between hits.",
+      "riff_pitches": [
+        "E2",
+        "A2",
+        "E2",
+        "A2",
+        "E2",
+        "A2",
+        "E2",
+        "B2",
+        "E2",
+        "C3"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|------------------------|\nA|--0--0--0--2--3---------|\nE|--0--0--0--0--0---------|"
     },
     {
       "preset_slot": 239,
@@ -94,8 +185,21 @@
       "key": "E minor",
       "tempo_bpm": 132,
       "difficulty": "Medium",
-      "tip": "Open E gallop: down-down-up on A string, palm-mute between hits; dig into the 2nd fret.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|------------------------|\nA|--0--0--2--0--0--0--2--0|\nE|--0--0--2--0--0--0--2--0|"
+      "tip": "Gallop on open low E; lift the phrase on A string 2 (B) then 4 (C#) in the climb.",
+      "riff_pitches": [
+        "E2",
+        "A2",
+        "E2",
+        "B2",
+        "E2",
+        "C#3",
+        "E2",
+        "B2",
+        "E2",
+        "F#2",
+        "E2"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|------------------------|\nA|--0--2--4-------2-------|\nE|--0--0--0--0--0--0--2--0|"
     },
     {
       "preset_slot": 229,
@@ -103,11 +207,27 @@
       "artist": "Jet",
       "riff_name": "Main riff",
       "tuning": "Standard E",
-      "key": "E",
+      "key": "E major",
       "tempo_bpm": 128,
       "difficulty": "Easy",
-      "tip": "Iggy swagger — short mutes on the low E, snappy slides to A.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|--2--2--2--2------------|\nA|--2--2--2--2------------|\nE|--0--0--0--0--0--0--3----|"
+      "tip": "Chunk the E5, then slide into the A5 shape on the D string at the turn.",
+      "riff_pitches": [
+        "E2",
+        "B2",
+        "E3",
+        "E2",
+        "B2",
+        "E3",
+        "E2",
+        "B2",
+        "E3",
+        "E2",
+        "B2",
+        "E3",
+        "E2",
+        "G2"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|--2--2--2--2------------|\nA|--2--2--2--2------------|\nE|--0--0--0--0--0--0--3---|"
     },
     {
       "preset_slot": 230,
@@ -118,8 +238,16 @@
       "key": "C",
       "tempo_bpm": 108,
       "difficulty": "Medium",
-      "tip": "Bend the 5th on G string a quarter-step; heavy right hand, loose wrist.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|--5b--5-----------------|\nD|--5---5--5--3-----------|\nA|------------------------|\nE|------------------------|"
+      "tip": "Bend the G string at fret 5 (C) slightly sharp; power is in the wrist, not the amp.",
+      "riff_pitches": [
+        "G3",
+        "C4",
+        "G3",
+        "C4",
+        "G3",
+        "F3"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|--5b--5-----------------|\nD|--5---5---5---3---------|\nA|------------------------|\nE|------------------------|"
     },
     {
       "preset_slot": 231,
@@ -130,8 +258,17 @@
       "key": "E minor",
       "tempo_bpm": 104,
       "difficulty": "Hard",
-      "tip": "Nail the scratch mutes on the E string; keep the ghost notes quiet.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|--2--2--x--x--2---------|\nA|--2--2--x--x--2---------|\nE|--0--0--x--x--0---------|"
+      "tip": "Verse is a tight E5 scratch—mute marks are ghosted low E; this 2-bar sketch is simplified (full part uses more neck positions).",
+      "riff_pitches": [
+        "E2",
+        "B2",
+        "E3",
+        "E2",
+        "B2",
+        "E3",
+        "E2"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|--2--2------------------|\nA|--2--2------------------|\nE|--0--0--x--x--0---------|"
     },
     {
       "preset_slot": 234,
@@ -142,8 +279,20 @@
       "key": "E minor",
       "tempo_bpm": 46,
       "difficulty": "Medium",
-      "tip": "Open E anchor — let open strings ring through the picked pattern.",
-      "tab": "e|--0-----0-----0---------|\nB|-----0-----0-----0------|\nG|--0-----0-----0---------|\nD|--2-----2-----2---------|\nA|--2-----2-----2---------|\nE|--0-----0-----0---------|"
+      "tip": "Open Em only—pick low E then cascade open strings (Em triad).",
+      "riff_pitches": [
+        "E2",
+        "B2",
+        "E3",
+        "G3",
+        "B3",
+        "E2",
+        "B2",
+        "E3",
+        "G3",
+        "B3"
+      ],
+      "tab": "e|------------------------|\nB|-------0-------0--------|\nG|----0-------0-----------|\nD|--2-------2-------------|\nA|--2-------2-------------|\nE|--0-------0-------------|"
     },
     {
       "preset_slot": 235,
@@ -154,8 +303,22 @@
       "key": "E minor",
       "tempo_bpm": 158,
       "difficulty": "Medium",
-      "tip": "Tight down-picks on the E power chord; relax for the chromatic tail.",
-      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|------------------------|\nA|--7--7--6--5--4--3------|\nE|--0--0------------------|"
+      "tip": "Low-E pedal throughout; chromatic tail is on the A string only—don’t rake the high strings.",
+      "riff_pitches": [
+        "E2",
+        "E3",
+        "E2",
+        "E3",
+        "E2",
+        "D#3",
+        "E2",
+        "D3",
+        "E2",
+        "C#3",
+        "E2",
+        "C3"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|------------------------|\nD|------------------------|\nA|--7--7--6--5--4--3------|\nE|--0--0--0--0--0--0------|"
     },
     {
       "preset_slot": 236,
@@ -163,11 +326,25 @@
       "artist": "The Police",
       "riff_name": "Intro figure",
       "tuning": "Standard E",
-      "key": "C# minor",
+      "key": "A minor",
       "tempo_bpm": 132,
       "difficulty": "Hard",
-      "tip": "Adduction muting on the high strings; chorus widens the feel — stay light.",
-      "tab": "e|--4--5--4--2------------|\nB|--5--5--5--3------------|\nG|--6--6--6--4------------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
+      "tip": "C#madd9 colours—wide stretch on D/G; Andy’s recording uses more positions than this 2-bar slice.",
+      "riff_pitches": [
+        "D#3",
+        "G#3",
+        "B3",
+        "C#3",
+        "G#3",
+        "B3",
+        "C#3",
+        "G#3",
+        "B3",
+        "A2",
+        "E3",
+        "G#3"
+      ],
+      "tab": "e|------------------------|\nB|------------------------|\nG|--4--4--4--1------------|\nD|--6--6--6--2------------|\nA|--6--4--4--0------------|\nE|------------------------|"
     },
     {
       "preset_slot": 237,
@@ -178,8 +355,17 @@
       "key": "B♭",
       "tempo_bpm": 168,
       "difficulty": "Hard",
-      "tip": "Hybrid pick the double-stops; slide into the B♭ shape on beat 1.",
-      "tab": "e|--6--8b--6--5-----------|\nB|--6--6---6--6-----------|\nG|------------------------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
+      "tip": "Double-stop on e/B; intro is in B♭ on the top two strings.",
+      "riff_pitches": [
+        "F4",
+        "A#4",
+        "C5",
+        "F4",
+        "A#4",
+        "F4",
+        "A4"
+      ],
+      "tab": "e|--6--8b--6--5-----------|\nB|--6-----6--6------------|\nG|------------------------|\nD|------------------------|\nA|------------------------|\nE|------------------------|"
     },
     {
       "preset_slot": 238,
@@ -190,8 +376,25 @@
       "key": "C major",
       "tempo_bpm": 76,
       "difficulty": "Medium",
-      "tip": "Fingerpick the dyads; let the top note ring over the bass pedal.",
-      "tab": "e|--0-----1-----3---------|\nB|--1-----1-----0---------|\nG|--0-----2-----0---------|\nD|--2-----3-----2---------|\nA|--3-----3-----3---------|\nE|------------------------|"
+      "tip": "Fingerpick Am → C → Cmaj7 arpeggio; A string carries the bass on the changes.",
+      "riff_pitches": [
+        "A2",
+        "E3",
+        "G3",
+        "C4",
+        "E4",
+        "C3",
+        "F3",
+        "A3",
+        "C4",
+        "F4",
+        "C3",
+        "E3",
+        "G3",
+        "C4",
+        "E4"
+      ],
+      "tab": "e|--0-----1-----0---------|\nB|--1-----1-----1---------|\nG|--0-----2-----0---------|\nD|--2-----3-----2---------|\nA|--0-----3-----3---------|\nE|------------------------|"
     }
   ]
 }
