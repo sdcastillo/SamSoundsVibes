@@ -19,11 +19,11 @@
       <div class="platforms">
         <article class="platform">
           <h3>Linux <span class="badge">Supported now</span></h3>
-          <p>From a checkout of this repo:</p>
-          <pre>bash scripts/install-linux.sh</pre>
-          <p>Or, if you only have the script URL:</p>
-          <pre>curl -fsSL https://raw.githubusercontent.com/sdcastillo/SamSoundsVibes/main/scripts/install-linux.sh | bash</pre>
-          <p>What it does: checks for <code>python3</code>. If <code>python3-pip</code> or <code>libportaudio2</code> is missing, it prints the <code>apt-get</code> line and stops, instead of asking for root itself. When those packages are present and <code>requirements-amp-ui.txt</code> is in the repo, it installs the Python dependencies with <code>pip --user</code>. Then it prints the next commands: <code>bash scripts/start-amp-ui.sh</code> and <code>python3 riff_control.py --type</code> for the guitar controller. It does not install Windows or macOS.</p>
+          <p>Clone this repo, then run the installer from the checkout (it finds its repo root from its own path, so it cannot be piped from a URL):</p>
+          <pre>git clone https://github.com/sdcastillo/SamSoundsVibes
+cd SamSoundsVibes
+bash scripts/install-linux.sh</pre>
+          <p>What it does: checks for <code>python3</code>. If <code>python3-pip</code> or <code>libportaudio2</code> is missing, it prints the <code>apt-get</code> line and stops, instead of asking for root itself. When those packages are present and <code>requirements-amp-ui.txt</code> is in the repo, it installs the Python dependencies with <code>pip --user</code>. Then it prints the next step: <code>bash scripts/start-amp-ui.sh</code>. It does not install Windows or macOS.</p>
         </article>
         <article class="platform is-off">
           <h3>Windows</h3>
@@ -45,7 +45,7 @@
         <li>Choose headphones or another playback device. Headphones are what you hear when the system default sink is the headset and you leave <code>output_device</code> and <code>pw_sink</code> empty. Set <code>pw_sink</code> to a PipeWire sink name to use that sink. Set <code>output_device</code> and leave <code>pw_sink</code> empty to play straight to that ALSA device.</li>
       </ol>
       <p>The guitar input tried first is a Focusrite Scarlett Solo. If that interface is not plugged in, the amp uses the first class-compliant USB input whose name matches a common interface. The Scarlett Solo is the one that has been tested. The other names are best-effort.</p>
-      <p>The guitar-to-text controller is separate. <code>python3 riff_control.py --type</code> pastes each cue at the focused cursor.</p>
+      <p>Run <code>bash scripts/start-amp-ui.sh</code>, open the amp page, and press Start — that also starts the guitar-to-text controller. Tick “Type gestures at my cursor” on the amp page if cues should be typed where the cursor is; otherwise cues only appear on the page or go to the webhook.</p>
     </section>
 
     <footer>

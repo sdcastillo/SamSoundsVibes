@@ -51,9 +51,8 @@ Linux packages are installed. This script does not install Windows or macOS.
 Next, from this repo:
   bash scripts/start-amp-ui.sh
 
-Guitar-to-text is a separate program (riff_control.py, often under ~/guitar_controller).
-Paste each cue at the focused cursor with:
-  python3 riff_control.py --type
-
-Then open http://127.0.0.1:8790/ for the amp, or /music on a host that serves this app.
+Then open http://127.0.0.1:8790/ for the amp, or /music on a host that serves this app,
+and press Start. That also starts the guitar-to-text controller (riff_control.py).
+Tick "Type gestures at my cursor" on the amp page if cues should be typed where
+the cursor is; otherwise cues only appear on the page or go to the webhook.
 EOF

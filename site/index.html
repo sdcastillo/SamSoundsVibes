@@ -51,7 +51,8 @@
           <div class="app-chrome">
             <span class="app-label">Guitar to text</span>
             <div class="cue-row"><span>Hold the low E</span><em>status update</em></div>
-            <div class="cue-row"><span>E, then A, then D</span><em>next chapter</em></div>
+            <div class="cue-row"><span>E, then A, then D</span><em>status update</em></div>
+            <div class="cue-row"><span>G, then B, then E</span><em>next chapter</em></div>
             <div class="cue-row"><span>Copy</span><em>cue on the clipboard</em></div>
           </div>
         </figure>
@@ -83,7 +84,7 @@
       <h2>Three ways a gesture leaves the guitar</h2>
       <ol class="uses">
         <li><strong>Webhook.</strong> While the amp UI is running, <code>POST /api/share</code> with <code>{"webhook":"https://..."}</code>. An empty string clears it. Each time <code>/api/gestures</code> is polled and the newest cue has changed, this server POSTs <code>{"text","time","source":"guitar"}</code> to that URL. An LLM or another app can receive the gesture there. <code>GET /api/share</code> reports the stored webhook, the last successful send, and the last error.</li>
-        <li><strong>Cursor and clipboard.</strong> <code>python3 riff_control.py --type</code> pastes the cue at the focused cursor. The Copy button on the amp page fills the clipboard.</li>
+        <li><strong>Cursor and clipboard.</strong> Tick “Type gestures at my cursor” on the amp page before pressing Start and each cue is typed where the cursor is. Otherwise cues only appear on the page or go to the webhook. The Copy button on the amp page fills the clipboard.</li>
         <li><strong>Sound.</strong> Audio plays to the system default, which is the headphones when that is the default device, or to another output the amp already accepts. Leave <code>pw_sink</code> empty to follow the system default PipeWire sink. Set <code>pw_sink</code> to a PipeWire sink name when you want a different one. Set <code>output_device</code> and leave <code>pw_sink</code> empty for direct ALSA playback on that device.</li>
       </ol>
     </section>

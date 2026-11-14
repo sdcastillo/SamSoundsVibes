@@ -58,6 +58,7 @@ app = FastAPI(title="SamSounds Guitar Amp")
 session = AmpSession()
 _controller_lock = threading.Lock()
 _controller_proc = None
+_controller_mode = None
 
 PARAM_DEFAULTS = {
     "drive": 18.0,
@@ -211,11 +212,13 @@ def _gesture_payload():
     try:
         if not home.is_dir():
             return payload
+        # LISTENING is independent of the cue log: a controller that has
+        # started but not yet logged a cue must still report listening.
+        payload["listening"] = bool((home / "LISTENING").exists())
         log_path = home / "commands.log"
         if not log_path.is_file():
             return payload
         raw = log_path.read_text(encoding="utf-8", errors="replace")
-        listening = (home / "LISTENING").exists()
     except OSError:
         return payload
     cues = []
@@ -228,7 +231,6 @@ def _gesture_payload():
         if not stamp or not text:
             continue
         cues.append({"time": stamp, "text": text})
-    payload["listening"] = bool(listening)
     payload["cues"] = cues[-12:]
     return payload
 
@@ -285,12 +287,18 @@ def _controller_running():
 
 
 def _controller_fields():
+    global _controller_mode
     with _controller_lock:
         if _controller_running():
-            return {"controller": "running", "controller_pid": _controller_proc.pid}
+            return {
+                "controller": "running",
+                "controller_pid": _controller_proc.pid,
+                "controller_mode": _controller_mode or "log",
+            }
+        _controller_mode = None
         if _riff_control_script() is None:
-            return {"controller": "missing"}
-        return {"controller": "stopped"}
+            return {"controller": "missing", "controller_mode": None}
+        return {"controller": "stopped", "controller_mode": None}
 
 
 def _with_controller(payload):
@@ -299,9 +307,9 @@ def _with_controller(payload):
     return data
 
 
-def _spawn_controller():
+def _spawn_controller(type_at_cursor=False):
     """Start riff_control.py once. The amp has already started; this must not raise."""
-    global _controller_proc
+    global _controller_mode, _controller_proc
     try:
         with _controller_lock:
             if _controller_running():
@@ -314,14 +322,18 @@ def _spawn_controller():
             log = open(home / "riff_control.out", "a", encoding="utf-8")
             env = os.environ.copy()
             env["GUITAR_CONTROLLER_HOME"] = str(home)
+            argv = ["python3", str(script)]
+            if type_at_cursor:
+                argv.append("--type")
             _controller_proc = subprocess.Popen(
-                ["python3", str(script)],
+                argv,
                 cwd=str(script.parent),
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 env=env,
                 start_new_session=True,
             )
+            _controller_mode = "type" if type_at_cursor else "log"
             log.close()
     except OSError:
         return
@@ -329,11 +341,12 @@ def _spawn_controller():
 
 def _stop_controller():
     """SIGTERM the child this server spawned, then SIGKILL if it is still alive."""
-    global _controller_proc
+    global _controller_mode, _controller_proc
     with _controller_lock:
         proc = _controller_proc
         if proc is None or proc.poll() is not None:
             _controller_proc = None
+            _controller_mode = None
             return
         try:
             os.killpg(proc.pid, signal.SIGTERM)
@@ -351,6 +364,7 @@ def _stop_controller():
             except subprocess.TimeoutExpired:
                 pass
         _controller_proc = None
+        _controller_mode = None
 
 
 atexit.register(_stop_controller)
@@ -421,7 +435,12 @@ async def api_start(payload: dict):
         session.start(config)
     except (ValueError, RuntimeError) as error:
         return JSONResponse(status_code=400, content={"error": str(error)})
-    _spawn_controller()
+    raw_type = payload.get("type_at_cursor", payload.get("riff_type"))
+    if isinstance(raw_type, str):
+        type_at_cursor = raw_type.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        type_at_cursor = bool(raw_type)
+    _spawn_controller(type_at_cursor=type_at_cursor)
     return _with_controller(session.status())
 
 

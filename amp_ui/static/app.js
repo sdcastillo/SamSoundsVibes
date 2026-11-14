@@ -314,6 +314,8 @@
     const body = readAdvancedStartBody(readParams());
     const blockSize = document.querySelector("#blocksize");
     if (blockSize) body.blocksize = Number(blockSize.value) === 256 ? 256 : 512;
+    const typeAtCursor = document.querySelector("#type-at-cursor");
+    body.type_at_cursor = Boolean(typeAtCursor && typeAtCursor.checked);
     api("/api/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
