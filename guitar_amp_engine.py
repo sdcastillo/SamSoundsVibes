@@ -764,8 +764,18 @@ class FastAmp:
         self._crowd_noise = 0xA5A5F00D
         self._crowd_hp_a = np.float32(np.exp(-2.0 * np.pi * 35.0 / float(self.rate)))
         self._crowd_hp_state = [(np.float32(0.0), np.float32(0.0)) for _ in range(4)]
+        # Per-stage tracking bandpass state for crowd octave-up (see there).
+        self._octup_buf = np.zeros(2048, dtype=np.float32)
+        self._octup_fill = 0
+        self._octup_period = 0
+        self._octup_wait = 0
+        self._octup_lp = [[np.float32(0.0), np.float32(0.0)] for _ in range(4)]
+        self._octup_hp = [[np.float32(0.0), np.float32(0.0)] for _ in range(4)]
         self._crowd_sus_n = max(8, int(round(self.rate * 0.090)))
-        self._crowd_sus_buf = np.zeros(self._crowd_sus_n, dtype=np.float32)
+        # Loop capacity leaves room for a whole number of low-note periods.
+        self._crowd_sus_buf = np.zeros(
+            self._crowd_sus_n + int(self.rate / 70.0) + 64, dtype=np.float32
+        )
         self._crowd_sus_fill = 0
         self._crowd_sus_pos = 0
         self._crowd_sus_looping = False
@@ -774,6 +784,46 @@ class FastAmp:
         self._crowd_sus_env = np.float32(0.0)
         self._crowd_pitch_buf = np.zeros(2048, dtype=np.float32)
         self._crowd_pitch_fill = 0
+        # LASER sustain state. Every buffer here is allocated once; the audio
+        # path only writes into them, so a block never pays for a big alloc.
+        self._laser_cap = np.zeros(max(16, int(self.rate * 0.25)), dtype=np.float32)
+        self._laser_cap_pos = 0
+        self._laser_cap_fill = 0
+        self._laser_state = "capture"  # capture -> hold -> release -> capture
+        self._crowd_sus_len = 0
+        self._laser_loud = 0
+        self._laser_gain = np.float32(1.0)
+        self._laser_infade_left = 0
+        self._laser_infade_total = max(1, int(self.rate * 0.015))
+        self._laser_outfade_left = 0
+        self._laser_outfade_total = max(1, int(self.rate * 0.015))
+        self._laser_release_left = 0
+        self._laser_release_total = max(1, int(self.rate * 0.25))
+        self._laser_pitch_wait = 0
+        self._laser_pitch_period = 0
+        self._laser_pitch_confirm = 0
+        self._laser_hold_rms = np.float32(0.0)
+        # Schroeder-style artificial reverb for the held tone only: four
+        # lowpass-damped feedback combs (all feedback gains < 1) diffused by
+        # two allpasses. Delay lengths in samples, scaled from 44.1 kHz.
+        scale = float(self.rate) / 44100.0
+        self._laser_comb_bufs = [
+            np.zeros(max(8, int(round(n * scale))), dtype=np.float32)
+            for n in (1557, 1617, 1491, 1422)
+        ]
+        self._laser_comb_idx = [0, 0, 0, 0]
+        self._laser_comb_lp = [np.float32(0.0)] * 4
+        self._laser_comb_fb = np.float32(0.80)
+        self._laser_comb_damp = np.float32(0.28)
+        self._laser_ap_x = [
+            np.zeros(max(8, int(round(n * scale))), dtype=np.float32) for n in (556, 441)
+        ]
+        self._laser_ap_y = [
+            np.zeros(max(8, int(round(n * scale))), dtype=np.float32) for n in (556, 441)
+        ]
+        self._laser_ap_idx = [0, 0]
+        self._laser_ap_g = np.float32(0.5)
+        self._laser_wet = np.float32(0.32)
         self._rec_lock = threading.Lock()
         self._rec_active = False
         self._rec_part = ""
@@ -1040,14 +1090,81 @@ class FastAmp:
         return out
 
     def _apply_crowd_octave(self, source, octaves):
-        """Each abs folds the wave up an octave. Highpass between folds so the next abs still bites."""
+        """Each abs folds the wave up an octave. Highpass between folds so the next abs still bites.
+
+        A full-wave fold keeps only 4/(3*pi) of the sine amplitude at the new
+        fundamental, so without makeup gain the wet path falls ~7.5 dB per
+        stage and the 0.25 dry path wins again from two octaves up. Restoring
+        that factor per stage keeps every stage at the input's level.
+        """
+        makeup = np.float32(3.0 * np.pi / 4.0)
+        # Track the input fundamental so each fold can be cleaned up before
+        # the next one: a raw fold's harmonics intermodulate on the next abs
+        # and, by the fourth stage, a spurious harmonic outweighs the target.
+        buf = self._octup_buf
+        count = int(source.shape[0])
+        if count >= buf.size:
+            buf[:] = source[-buf.size :]
+            self._octup_fill = buf.size
+        elif count:
+            buf[:-count] = buf[count:]
+            buf[-count:] = source
+            self._octup_fill = min(buf.size, self._octup_fill + count)
+        self._octup_wait += count
+        if self._octup_wait >= 1024 and self._octup_fill >= 512:
+            self._octup_wait = 0
+            found = self._crowd_period(buf[-self._octup_fill :])
+            if found:
+                self._octup_period = int(found)
+        period = int(self._octup_period)
         wet = source
         for stage in range(int(octaves)):
             wet = np.abs(wet)
             wet = self._crowd_highpass(wet, stage)
+            wet = (wet * makeup).astype(np.float32, copy=False)
+            # The makeup gain restores the fundamental but also grows the
+            # waveform's peaks stage by stage; a soft knee keeps each fold
+            # bounded, and the tracking bandpass below strips the harmonics
+            # the knee adds before they can intermodulate on the next fold.
+            wet = (np.float32(0.45) * np.tanh(wet / np.float32(0.45))).astype(np.float32, copy=False)
+            if period:
+                target = (float(self.rate) / float(period)) * float(2 ** (stage + 1))
+                if target < float(self.rate) * 0.42:
+                    wet = self._octup_track(wet, stage, target, self._octup_track_gain(target))
         wet_gain = np.float32(0.75)
         dry_gain = np.float32(0.25)
         return (dry_gain * source + wet_gain * wet).astype(np.float32, copy=False)
+
+    def _octup_track_gain(self, freq):
+        """Inverse of the tracking bandpass magnitude at its centre, capped."""
+        rate = float(self.rate)
+        omega = 2.0 * np.pi * float(freq) / rate
+        cos_w = float(np.cos(omega))
+        pole = float(np.exp(-2.0 * np.pi * min(1.35 * freq, rate * 0.45) / rate))
+        lp_mag = (1.0 - pole) / np.sqrt(max(1e-9, 1.0 + pole * pole - 2.0 * pole * cos_w))
+        hp_a = float(np.exp(-2.0 * np.pi * max(0.55 * freq, 20.0) / rate))
+        hp_mag = hp_a * np.sqrt(2.0 - 2.0 * cos_w) / np.sqrt(max(1e-9, 1.0 + hp_a * hp_a - 2.0 * hp_a * cos_w))
+        mag = float(lp_mag) ** 2 * float(hp_mag)
+        return np.float32(min(4.0, 1.0 / max(mag, 0.2)))
+
+    def _octup_track(self, block, stage, freq, gain):
+        """Mild bandpass around one fold's new fundamental (2xLP + 1xHP, one-pole sections)."""
+        rate = float(self.rate)
+        lp_a = np.float32(1.0 - np.exp(-2.0 * np.pi * min(1.35 * freq, rate * 0.45) / rate))
+        hp_a = np.float32(np.exp(-2.0 * np.pi * max(0.55 * freq, 20.0) / rate))
+        lp1, lp2 = self._octup_lp[stage]
+        hp_x, hp_y = self._octup_hp[stage]
+        out = np.empty_like(block)
+        for i, x0 in enumerate(block):
+            lp1 = lp1 + lp_a * (x0 - lp1)
+            lp2 = lp2 + lp_a * (lp1 - lp2)
+            y0 = hp_a * (hp_y + lp2 - hp_x)
+            hp_x = lp2
+            hp_y = y0
+            out[i] = y0 * gain
+        self._octup_lp[stage] = [_ftz(lp1), _ftz(lp2)]
+        self._octup_hp[stage] = [_ftz(hp_x), _ftz(hp_y)]
+        return out
 
     def _crowd_crackle(self, count, amount):
         noise = int(self._crowd_noise) & 0xFFFFFFFF
@@ -1112,11 +1229,26 @@ class FastAmp:
             return 0
         corr = np.correlate(centered, centered, mode="full")
         corr = corr[window.size - 1 :]
-        segment = corr[min_lag:max_lag]
-        lag = int(min_lag + np.argmax(segment))
-        if corr[lag] < 0.35 * corr[0]:
+        # Normalise by overlap: raw autocorrelation favours tiny lags, which
+        # made low notes (period near the window size) read as ~1000 Hz.
+        corr = corr / np.arange(window.size, 0, -1, dtype=np.float64)
+        # Every period multiple correlates about equally, so take the
+        # earliest local peak that is nearly as strong as the best one
+        # (same rule the tuner uses), not the global maximum.
+        peaks = [
+            lag
+            for lag in range(min_lag + 1, max_lag - 1)
+            if corr[lag] >= corr[lag - 1] and corr[lag] > corr[lag + 1]
+        ]
+        if not peaks:
             return 0
-        return lag
+        best = max(float(corr[lag]) for lag in peaks)
+        if best < 0.35 * float(corr[0]):
+            return 0
+        for lag in peaks:
+            if float(corr[lag]) >= 0.9 * best:
+                return int(lag)
+        return int(peaks[0])
 
     def _push_crowd_pitch(self, source):
         buf = self._crowd_pitch_buf
@@ -1130,58 +1262,268 @@ class FastAmp:
         buf[-shift:] = source
         self._crowd_pitch_fill = min(buf.size, self._crowd_pitch_fill + count)
 
+    # -- LASER sustain -------------------------------------------------
+    def _laser_push_capture(self, source):
+        cap = self._laser_cap
+        size = int(cap.shape[0])
+        pos = int(self._laser_cap_pos)
+        count = int(source.shape[0])
+        if count >= size:
+            cap[:] = source[-size:]
+            self._laser_cap_pos = 0
+            self._laser_cap_fill = size
+            return
+        end = pos + count
+        if end <= size:
+            cap[pos:end] = source
+        else:
+            first = size - pos
+            cap[pos:] = source[:first]
+            cap[: count - first] = source[first:]
+        self._laser_cap_pos = end % size
+        self._laser_cap_fill = min(size, self._laser_cap_fill + count)
+
+    def _laser_freeze(self, period):
+        """Build a click-free held loop from the newest captured samples.
+
+        The loop is a whole number of periods (so the seam lands on the same
+        phase), its tail is crossfaded into its head, and it is normalised
+        back to the captured RMS so the held note sits at a constant level.
+        """
+        fill = int(self._laser_cap_fill)
+        target = int(self._crowd_sus_n)
+        if period and period > 0:
+            cycles = max(1, int(round(float(target) / float(period))))
+            length = int(cycles * period)
+        else:
+            length = min(target, fill)
+        if length <= 0 or length > fill or length > int(self._crowd_sus_buf.shape[0]):
+            return False
+        cap = self._laser_cap
+        start = int(self._laser_cap_pos) - length
+        if start >= 0:
+            segment = np.array(cap[start : start + length], dtype=np.float32)
+        else:
+            segment = np.concatenate((cap[start:], cap[: int(self._laser_cap_pos)]))
+        segment = segment - np.float32(np.mean(segment))
+        rms_before = float(np.sqrt(np.mean(segment.astype(np.float64) ** 2)))
+        if rms_before < 1e-4:
+            return False
+        # A crossfade exactly one period long blends phase-aligned samples,
+        # so the seam is smooth by construction; a fixed 10 ms fade spanning
+        # more than a period would blend different phases and click.
+        if period and 0 < int(period) <= length // 2:
+            fade = int(period)
+        else:
+            fade = min(length // 4, max(8, int(self.rate * 0.010)))
+        if fade > 8:
+            w = ((np.arange(fade, dtype=np.float32) + np.float32(1.0)) / np.float32(fade + 1.0))
+            segment[-fade:] = segment[-fade:] * (np.float32(1.0) - w) + segment[:fade] * w
+        rms_after = float(np.sqrt(np.mean(segment.astype(np.float64) ** 2)))
+        if rms_after > 1e-6:
+            scale = float(np.clip(rms_before / rms_after, 0.8, 1.25))
+            segment = (segment * np.float32(scale)).astype(np.float32, copy=False)
+        peak = float(np.max(np.abs(segment))) if segment.size else 0.0
+        if peak > 0.55:
+            segment = (segment * np.float32(0.55 / peak)).astype(np.float32, copy=False)
+        self._crowd_sus_buf[:length] = segment
+        self._crowd_sus_len = length
+        self._crowd_sus_fill = length
+        self._crowd_sus_period = int(period) if period else 0
+        self._crowd_sus_pos = 0
+        self._laser_hold_rms = np.float32(rms_before)
+        return True
+
+    def _laser_reset_reverb(self):
+        for buf in self._laser_comb_bufs:
+            buf[:] = 0.0
+        for buf in self._laser_ap_x:
+            buf[:] = 0.0
+        for buf in self._laser_ap_y:
+            buf[:] = 0.0
+        self._laser_comb_idx = [0, 0, 0, 0]
+        self._laser_ap_idx = [0, 0]
+        self._laser_comb_lp = [np.float32(0.0)] * 4
+
+    def _laser_held_block(self, source, release=False):
+        """Held loop plus its artificial reverb, one sample at a time.
+
+        In hold mode a fresh freeze crossfades in from the dry input over
+        ~15 ms; in release mode the held tone and its reverb tail crossfade
+        back to dry over ~250 ms and then the state resets to capture.
+        """
+        buf = self._crowd_sus_buf
+        length = int(self._crowd_sus_len)
+        out = np.empty_like(source)
+        if length <= 0:
+            return out
+        pos = int(self._crowd_sus_pos)
+        gain = float(self._laser_gain)
+        infade_left = int(self._laser_infade_left)
+        infade_total = max(1, int(self._laser_infade_total))
+        release_left = int(self._laser_release_left)
+        release_total = max(1, int(self._laser_release_total))
+        comb_bufs = self._laser_comb_bufs
+        comb_idx = self._laser_comb_idx
+        comb_lp = self._laser_comb_lp
+        comb_fb = float(self._laser_comb_fb)
+        comb_damp = float(self._laser_comb_damp)
+        ap_x = self._laser_ap_x
+        ap_y = self._laser_ap_y
+        ap_idx = self._laser_ap_idx
+        ap_g = float(self._laser_ap_g)
+        wet_gain = float(self._laser_wet)
+        for i in range(source.shape[0]):
+            held = float(buf[pos])
+            pos += 1
+            if pos >= length:
+                pos = 0
+            comb_sum = 0.0
+            for c in range(4):
+                cbuf = comb_bufs[c]
+                ci = comb_idx[c]
+                delayed = float(cbuf[ci])
+                lp = float(comb_lp[c]) + comb_damp * (delayed - float(comb_lp[c]))
+                comb_lp[c] = np.float32(lp)
+                cbuf[ci] = np.float32(held + comb_fb * lp)
+                ci += 1
+                if ci >= cbuf.shape[0]:
+                    ci = 0
+                comb_idx[c] = ci
+                comb_sum += delayed
+            wet = comb_sum * 0.25
+            for a in range(2):
+                xbuf = ap_x[a]
+                ybuf = ap_y[a]
+                ai = ap_idx[a]
+                wet_out = -ap_g * wet + float(xbuf[ai]) + ap_g * float(ybuf[ai])
+                xbuf[ai] = np.float32(wet)
+                ybuf[ai] = np.float32(wet_out)
+                ai += 1
+                if ai >= xbuf.shape[0]:
+                    ai = 0
+                ap_idx[a] = ai
+                wet = wet_out
+            sample = held + wet_gain * wet
+            if release:
+                if release_left > 0:
+                    done = 1.0 - float(release_left) / float(release_total)
+                    gain = 0.5 * (1.0 + float(np.cos(np.pi * done)))
+                    release_left -= 1
+                else:
+                    gain = 0.0
+                out[i] = np.float32((1.0 - gain) * float(source[i]) + gain * sample)
+            elif infade_left > 0:
+                done = 1.0 - float(infade_left) / float(infade_total)
+                w = done * done * (3.0 - 2.0 * done)
+                infade_left -= 1
+                out[i] = np.float32((1.0 - w) * float(source[i]) + w * sample * gain)
+            else:
+                if gain < 1.0:
+                    gain = min(1.0, gain + 1.0 / float(infade_total))
+                out[i] = np.float32(sample * gain)
+        self._crowd_sus_pos = pos
+        self._laser_gain = _ftz(np.float32(gain))
+        self._laser_infade_left = infade_left
+        self._laser_release_left = release_left
+        if release and release_left <= 0:
+            self._laser_state = "capture"
+            self._crowd_sus_looping = False
+            self._crowd_sus_len = 0
+            self._crowd_sus_fill = 0
+            self._laser_loud = 0
+            self._laser_gain = np.float32(1.0)
+            self._laser_reset_reverb()
+        return out
+
+    def _laser_start_capture(self, with_outfade):
+        self._laser_state = "capture"
+        self._crowd_sus_looping = False
+        self._laser_loud = 0
+        self._laser_pitch_confirm = 0
+        self._laser_infade_left = 0
+        if with_outfade and self._crowd_sus_len > 0:
+            self._laser_outfade_left = int(self._laser_outfade_total)
+        else:
+            self._laser_outfade_left = 0
+
     def _apply_crowd_sustain(self, source):
-        """Loop ~90 ms until a new attack or a clearly different pitch, then recapture that note."""
+        """LASER sustain: freeze the sounding note and hold it forever.
+
+        While a note sounds, its newest samples fill a capture ring. Once it
+        has sounded ~110 ms a period-aligned loop is frozen and crossfaded
+        in; the loop (plus artificial reverb) then plays at a constant level
+        through silence. A level-jump attack, or a pitch shift over about a
+        semitone confirmed on two checks, captures the new note instead.
+        Turning sustain off is handled in _apply_crowd as a release fade.
+        """
+        if self._laser_state == "release":
+            # Sustain switched back on mid-fade: resume the held note.
+            self._laser_state = "hold"
+            self._crowd_sus_looping = True
         self._push_crowd_pitch(source)
+        self._laser_push_capture(source)
         peak = np.float32(np.max(np.abs(source))) if source.size else np.float32(0.0)
         env = self._crowd_sus_env
         attack = bool(peak > np.float32(0.045) and peak > env * np.float32(2.4) and (peak - env) > np.float32(0.03))
         env = env * np.float32(0.92) + peak * np.float32(0.08)
         self._crowd_sus_env = _ftz(env)
-        period_now = 0
-        if self._crowd_pitch_fill >= 512:
-            period_now = self._crowd_period(self._crowd_pitch_buf[-self._crowd_pitch_fill :])
-        frozen = int(self._crowd_sus_period)
-        pitch_jump = False
-        if self._crowd_sus_looping and period_now and frozen:
-            ratio = float(period_now) / float(frozen)
-            pitch_jump = ratio > 1.09 or ratio < 0.91
-        if attack or pitch_jump or not self._crowd_sus_looping and self._crowd_sus_fill <= 0:
-            self._crowd_sus_looping = False
-            self._crowd_sus_fill = 0
-            self._crowd_sus_pos = 0
-        if not self._crowd_sus_looping:
-            room = self._crowd_sus_n - self._crowd_sus_fill
-            take = min(room, int(source.shape[0]))
-            if take:
-                self._crowd_sus_buf[self._crowd_sus_fill : self._crowd_sus_fill + take] = source[:take]
-                self._crowd_sus_fill += take
-            if self._crowd_sus_fill >= self._crowd_sus_n:
+        # Pitch checks run every ~1024 input samples, not per block/FFT.
+        self._laser_pitch_wait += int(source.shape[0])
+        if self._laser_pitch_wait >= 1024 and self._crowd_pitch_fill >= 512:
+            self._laser_pitch_wait = 0
+            found = self._crowd_period(self._crowd_pitch_buf[-self._crowd_pitch_fill :])
+            if found:
+                self._laser_pitch_period = int(found)
+        if self._laser_state == "hold":
+            frozen = int(self._crowd_sus_period)
+            period_now = int(self._laser_pitch_period)
+            pitch_jump = False
+            # Only a sounding input can be a new note. A decaying tail cut to
+            # silence makes the period estimate jump spuriously, and that
+            # must never recapture (the old code froze silence that way).
+            if period_now and frozen and peak > np.float32(0.035):
+                semitones = abs(float(np.log2(float(period_now) / float(frozen))))
+                if semitones > (1.0 / 12.0):
+                    self._laser_pitch_confirm += 1
+                    pitch_jump = self._laser_pitch_confirm >= 2
+                else:
+                    self._laser_pitch_confirm = 0
+            elif peak <= np.float32(0.035):
+                self._laser_pitch_confirm = 0
+            if attack or pitch_jump:
+                self._laser_start_capture(with_outfade=True)
+            else:
+                return self._laser_held_block(source)
+        # Capture: keep the dry note (crossfading any old held note out over
+        # ~15 ms) until the new note has sounded long enough to freeze.
+        if peak > np.float32(0.04):
+            self._laser_loud += int(source.shape[0])
+        else:
+            self._laser_loud = 0
+        outfade = int(self._laser_outfade_left)
+        out = source
+        if outfade > 0 and self._crowd_sus_len > 0:
+            held = self._laser_held_block(source)
+            total = max(1, int(self._laser_outfade_total))
+            count = int(source.shape[0])
+            done = np.clip(1.0 - (float(outfade) - np.arange(count, dtype=np.float32)) / float(total), 0.0, 1.0)
+            w = (done * done * (3.0 - 2.0 * done)).astype(np.float32)
+            out = ((np.float32(1.0) - w) * held + w * source).astype(np.float32, copy=False)
+            self._laser_outfade_left = max(0, outfade - count)
+        need = max(int(self.rate * 0.11), int(self._crowd_sus_n))
+        if self._laser_loud >= need and self._laser_cap_fill >= self._crowd_sus_n:
+            period = int(self._laser_pitch_period)
+            waited_long = self._laser_loud >= int(self.rate * 0.30)
+            if (period or waited_long) and self._laser_freeze(period):
+                self._laser_state = "hold"
                 self._crowd_sus_looping = True
-                self._crowd_sus_pos = 0
-                self._crowd_sus_period = self._crowd_period(self._crowd_sus_buf) or period_now
-            return source
-        buf = self._crowd_sus_buf
-        n = self._crowd_sus_n
-        pos = int(self._crowd_sus_pos)
-        out = np.empty_like(source)
-        for i in range(source.shape[0]):
-            out[i] = buf[pos % n]
-            pos += 1
-        self._crowd_sus_pos = pos
-        period = int(self._crowd_sus_period)
-        if period > 0:
-            phase = float(self._crowd_sus_phase)
-            step = 1.0 / float(period)
-            sine = np.empty_like(out)
-            for i in range(out.shape[0]):
-                sine[i] = np.sin(2.0 * np.pi * phase)
-                phase += step
-                if phase >= 1.0:
-                    phase -= 1.0
-            self._crowd_sus_phase = phase
-            out = out + np.float32(0.045) * sine
-        return out.astype(np.float32, copy=False)
+                self._laser_outfade_left = 0
+                self._laser_infade_left = int(self._laser_infade_total)
+                self._laser_gain = np.float32(1.0)
+                self._laser_pitch_confirm = 0
+                return self._laser_held_block(source)
+        return out
 
     def _apply_crowd(self, source):
         if source.size == 0:
@@ -1189,9 +1531,14 @@ class FastAmp:
         octaves = int(self.crowd_octave)
         scratch = float(self.crowd_scratch)
         sustain = int(self.crowd_sustain)
-        if octaves <= 0 and scratch <= 1e-4 and sustain <= 0:
+        releasing = not sustain and self._crowd_sus_len > 0 and self._laser_state in ("hold", "release", "capture")
+        if octaves <= 0 and scratch <= 1e-4 and sustain <= 0 and not releasing:
             self._crowd_sus_looping = False
             self._crowd_sus_fill = 0
+            self._laser_state = "capture"
+            self._crowd_sus_len = 0
+            self._laser_loud = 0
+            self._laser_outfade_left = 0
             return source
         if octaves >= 1:
             source = self._apply_crowd_octave(source, octaves)
@@ -1199,9 +1546,20 @@ class FastAmp:
             source = self._apply_crowd_scratch(source, scratch)
         if sustain:
             source = self._apply_crowd_sustain(source)
+        elif releasing:
+            # Sustain off: held tone + reverb tail fade to dry over ~250 ms.
+            if self._laser_state != "release":
+                self._laser_state = "release"
+                self._laser_release_left = int(self._laser_release_total)
+                self._laser_infade_left = 0
+            source = self._laser_held_block(source, release=True)
         else:
             self._crowd_sus_looping = False
             self._crowd_sus_fill = 0
+            self._laser_state = "capture"
+            self._crowd_sus_len = 0
+            self._laser_loud = 0
+            self._laser_outfade_left = 0
         return source
 
     def start_recording(self, part_id="guitar"):
