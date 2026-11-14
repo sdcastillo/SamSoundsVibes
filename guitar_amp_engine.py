@@ -1199,8 +1199,8 @@ class FastAmp:
         self._chorus_write = 0
         self._chorus_phase = 0.0
         self._phaser_phase = 0.0
-        self._phaser_x1 = [np.float32(0.0), np.float32(0.0)]
-        self._phaser_y1 = [np.float32(0.0), np.float32(0.0)]
+        self._phaser_x1 = [np.float32(0.0)] * 4
+        self._phaser_y1 = [np.float32(0.0)] * 4
         self._phaser_fb_y = np.float32(0.0)
         self._swell_progress = 1.0
         self._swell_env = np.float32(0.0)
@@ -2626,15 +2626,16 @@ class FastAmp:
         if self.phaser_mix <= 1e-4:
             return source
         mix = float(self.phaser_mix)
-        dry_gain = np.float32(1.0 - 0.35 * mix)
-        wet_gain = np.float32(0.7 * mix)
-        fb = np.float32(0.35)
+        dry_gain = np.float32(1.0 - 0.45 * mix)
+        wet_gain = np.float32(0.75 * mix)
+        fb = _ftz(np.float32(min(0.69, 0.62 * mix)))
         phase = float(self._phaser_phase)
-        lfo_hz = 0.35
+        lfo_hz = 0.42
         two_pi = 2.0 * np.pi
         inv_rate = 1.0 / float(self.rate)
-        f_lo = 320.0
-        f_hi = 2200.0
+        f_lo = 260.0
+        f_hi = 2400.0
+        f_ratio = f_hi / f_lo
         x1 = self._phaser_x1
         y1 = self._phaser_y1
         fb_y = self._phaser_fb_y
@@ -2644,11 +2645,11 @@ class FastAmp:
             if phase >= two_pi:
                 phase -= two_pi
             mod = 0.5 * (1.0 + np.sin(phase))
-            center = f_lo + mod * (f_hi - f_lo)
+            center = f_lo * (f_ratio ** mod)
             a = self._phaser_coeff(center)
             x = np.float32(source[i]) + fb * fb_y
             y = x
-            for stage in range(2):
+            for stage in range(4):
                 x0 = y
                 y = a * x0 + x1[stage] - a * y1[stage]
                 x1[stage] = x0
@@ -2736,9 +2737,9 @@ class FastAmp:
         # Manual wah, then envelope Wah Wah, both before drive.
         source = self._apply_wah(source)
         source = self._apply_autowah(source)
-        source = self._apply_phaser(source)
         distorted = self._distort(source)
         distorted = self._apply_tone(distorted)
+        distorted = self._apply_phaser(distorted)
         distorted = self._apply_cab(distorted)
         distorted = self._apply_chorus(distorted)
         self.cab_peak = float(np.max(np.abs(distorted))) if distorted.size else 0.0
