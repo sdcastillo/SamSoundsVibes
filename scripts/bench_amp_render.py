@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from amp_presets import engine_params, get_preset  # noqa: E402
-from guitar_amp_engine import FastAmp  # noqa: E402
+from guitar_amp_engine import FastAmp, laser_render_backend_label  # noqa: E402
 
 
 def _stereo(mono: np.ndarray) -> np.ndarray:
@@ -142,6 +142,7 @@ def main():
         return
 
     print(f"blocksize={args.blocksize} blocks={args.blocks} warmup={args.warmup}")
+    print(f"LASER backend: {laser_render_backend_label()}")
     for row in results:
         print(
             f"slot {row['slot']:3d} {row['name'][:32]:32s}  "

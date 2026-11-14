@@ -1,0 +1,2 @@
+# Optional: speeds up Cathedral-class LASER / Schroeder hold (install into project .venv).
+numba>=0.58

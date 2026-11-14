@@ -18,18 +18,13 @@ import wave
 import numpy as np
 import sounddevice as sd
 
-try:
-    from numba import njit
-
-    _NUMBA = True
-except ImportError:
-    _NUMBA = False
-
-    def njit(*args, **kwargs):
-        def wrap(fn):
-            return fn
-
-        return wrap
+_LASER_NUMBA_DISABLED = os.environ.get("SAMS_NO_NUMBA", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+_LASER_HOLD_FAST = None
 
 SCALES = {
     "major_pentatonic": [0, 2, 4, 7, 9],
@@ -1259,8 +1254,7 @@ class JitterBuffer:
         return got, mode
 
 
-@njit(cache=True)
-def _laser_hold_core(
+def _laser_hold_core_py(
     source,
     out,
     loop,
@@ -1285,9 +1279,10 @@ def _laser_hold_core(
     release_total,
     release,
 ):
+    """Pure-Python Schroeder hold (fallback when numba is unavailable)."""
     n = source.shape[0]
     for i in range(n):
-        held = loop[pos]
+        held = float(loop[pos])
         pos += 1
         if pos >= length:
             pos = 0
@@ -1297,23 +1292,23 @@ def _laser_hold_core(
         for c in range(4):
             cbuf = comb_bufs[c]
             ci = comb_idx[c]
-            delayed = cbuf[ci]
-            lp = comb_lp[c] + comb_damp * (delayed - comb_lp[c])
-            comb_lp[c] = lp
-            cbuf[ci] = held + comb_fb * lp
+            delayed = float(cbuf[ci])
+            lp = float(comb_lp[c]) + comb_damp * (delayed - float(comb_lp[c]))
+            comb_lp[c] = np.float32(lp)
+            cbuf[ci] = np.float32(held + comb_fb * lp)
             ci += 1
             if ci >= cbuf.shape[0]:
                 ci = 0
             comb_idx[c] = ci
-            comb_sum = comb_sum + delayed
+            comb_sum += delayed
         wet = comb_sum * 0.25
         for a in range(2):
             xbuf = ap_x[a]
             ybuf = ap_y[a]
             ai = ap_idx[a]
-            wet_out = -ap_g * wet + xbuf[ai] + ap_g * ybuf[ai]
-            xbuf[ai] = wet
-            ybuf[ai] = wet_out
+            wet_out = -ap_g * wet + float(xbuf[ai]) + ap_g * float(ybuf[ai])
+            xbuf[ai] = np.float32(wet)
+            ybuf[ai] = np.float32(wet_out)
             ai += 1
             if ai >= xbuf.shape[0]:
                 ai = 0
@@ -1323,21 +1318,173 @@ def _laser_hold_core(
         if release:
             if release_left > 0:
                 done = 1.0 - float(release_left) / float(release_total)
-                gain = 0.5 * (1.0 + np.cos(np.pi * done))
+                gain = 0.5 * (1.0 + float(np.cos(np.pi * done)))
                 release_left -= 1
             else:
                 gain = 0.0
-            out[i] = (1.0 - gain) * source[i] + gain * sample
+            out[i] = np.float32((1.0 - gain) * float(source[i]) + gain * sample)
         elif infade_left > 0:
             done = 1.0 - float(infade_left) / float(infade_total)
             w = done * done * (3.0 - 2.0 * done)
             infade_left -= 1
-            out[i] = (1.0 - w) * source[i] + w * sample * gain
+            out[i] = np.float32((1.0 - w) * float(source[i]) + w * sample * gain)
         else:
             if gain < 1.0:
                 gain = min(1.0, gain + 1.0 / float(infade_total))
-            out[i] = sample * gain
+            out[i] = np.float32(sample * gain)
     return pos, lp_state, gain, infade_left, release_left, comb_idx, comb_lp, ap_idx
+
+
+def _build_laser_hold_numba():
+    from numba import njit
+
+    @njit(cache=True)
+    def _fast(
+        source,
+        out,
+        loop,
+        length,
+        pos,
+        lp_state,
+        lp_a,
+        comb_bufs,
+        comb_idx,
+        comb_lp,
+        comb_fb,
+        comb_damp,
+        ap_x,
+        ap_y,
+        ap_idx,
+        ap_g,
+        wet_gain,
+        gain,
+        infade_left,
+        infade_total,
+        release_left,
+        release_total,
+        release,
+    ):
+        n = source.shape[0]
+        for i in range(n):
+            held = loop[pos]
+            pos += 1
+            if pos >= length:
+                pos = 0
+            lp_state = lp_state + lp_a * (held - lp_state)
+            held = lp_state
+            comb_sum = 0.0
+            for c in range(4):
+                cbuf = comb_bufs[c]
+                ci = comb_idx[c]
+                delayed = cbuf[ci]
+                lp = comb_lp[c] + comb_damp * (delayed - comb_lp[c])
+                comb_lp[c] = lp
+                cbuf[ci] = held + comb_fb * lp
+                ci += 1
+                if ci >= cbuf.shape[0]:
+                    ci = 0
+                comb_idx[c] = ci
+                comb_sum = comb_sum + delayed
+            wet = comb_sum * 0.25
+            for a in range(2):
+                xbuf = ap_x[a]
+                ybuf = ap_y[a]
+                ai = ap_idx[a]
+                wet_out = -ap_g * wet + xbuf[ai] + ap_g * ybuf[ai]
+                xbuf[ai] = wet
+                ybuf[ai] = wet_out
+                ai += 1
+                if ai >= xbuf.shape[0]:
+                    ai = 0
+                ap_idx[a] = ai
+                wet = wet_out
+            sample = held + wet_gain * wet
+            if release:
+                if release_left > 0:
+                    done = 1.0 - float(release_left) / float(release_total)
+                    gain = 0.5 * (1.0 + np.cos(np.pi * done))
+                    release_left -= 1
+                else:
+                    gain = 0.0
+                out[i] = (1.0 - gain) * source[i] + gain * sample
+            elif infade_left > 0:
+                done = 1.0 - float(infade_left) / float(infade_total)
+                w = done * done * (3.0 - 2.0 * done)
+                infade_left -= 1
+                out[i] = (1.0 - w) * source[i] + w * sample * gain
+            else:
+                if gain < 1.0:
+                    gain = min(1.0, gain + 1.0 / float(infade_total))
+                out[i] = sample * gain
+        return pos, lp_state, gain, infade_left, release_left, comb_idx, comb_lp, ap_idx
+
+    return _fast
+
+
+def _laser_hold_core_fast():
+    """Return numba core if available, else None."""
+    global _LASER_HOLD_FAST
+    if _LASER_NUMBA_DISABLED:
+        return None
+    if _LASER_HOLD_FAST is not None:
+        return _LASER_HOLD_FAST
+    try:
+        _LASER_HOLD_FAST = _build_laser_hold_numba()
+    except ImportError:
+        _LASER_HOLD_FAST = False
+    if _LASER_HOLD_FAST is False:
+        return None
+    return _LASER_HOLD_FAST
+
+
+def laser_render_backend_label():
+    if _LASER_NUMBA_DISABLED:
+        return "python (SAMS_NO_NUMBA=1)"
+    if _laser_hold_core_fast() is not None:
+        return "numba"
+    return "python (numba not installed)"
+
+
+def warmup_laser_numba(blocksize=256, rate=48000):
+    """JIT-compile the LASER hold path before the audio callback runs (no-op without numba)."""
+    core = _laser_hold_core_fast()
+    if core is None:
+        return
+    n = max(64, int(blocksize))
+    source = np.zeros(n, dtype=np.float32)
+    out = np.zeros(n, dtype=np.float32)
+    loop = np.ones(512, dtype=np.float32) * np.float32(0.02)
+    comb_bufs = [np.zeros(64, dtype=np.float32) for _ in range(4)]
+    comb_idx = np.zeros(4, dtype=np.int64)
+    comb_lp = np.zeros(4, dtype=np.float32)
+    ap_x = [np.zeros(32, dtype=np.float32) for _ in range(2)]
+    ap_y = [np.zeros(32, dtype=np.float32) for _ in range(2)]
+    ap_idx = np.zeros(2, dtype=np.int64)
+    core(
+        source,
+        out,
+        loop,
+        512,
+        0,
+        0.0,
+        0.05,
+        comb_bufs,
+        comb_idx,
+        comb_lp,
+        0.84,
+        0.28,
+        ap_x,
+        ap_y,
+        ap_idx,
+        0.5,
+        0.55,
+        1.0,
+        0,
+        32,
+        0,
+        32,
+        False,
+    )
 
 
 def _pulse_duplex_device_index():
@@ -2271,7 +2418,7 @@ class FastAmp:
         self._laser_comb_lp = [np.float32(0.0)] * 4
 
     def _laser_held_block(self, source, release=False):
-        """Held loop plus Schroeder reverb (numba-accelerated hot loop)."""
+        """Held loop plus Schroeder reverb (numba when available)."""
         buf = self._crowd_sus_buf
         length = int(self._crowd_sus_len)
         out = np.empty_like(source)
@@ -2284,59 +2431,102 @@ class FastAmp:
         release_left = int(self._laser_release_left)
         release_total = max(1, int(self._laser_release_total))
         comb_bufs = self._laser_comb_bufs
-        comb_idx = np.array(self._laser_comb_idx, dtype=np.int64)
-        comb_lp = np.array(self._laser_comb_lp, dtype=np.float32)
         comb_fb = float(self._laser_comb_fb)
         comb_damp = float(self._laser_comb_damp)
         ap_x = self._laser_ap_x
         ap_y = self._laser_ap_y
-        ap_idx = np.array(self._laser_ap_idx, dtype=np.int64)
         ap_g = float(self._laser_ap_g)
         wet_gain = float(self._laser_wet)
         lp_a = float(self._laser_lp_a)
         lp_state = float(self._laser_lp)
-        (
-            pos,
-            lp_state,
-            gain,
-            infade_left,
-            release_left,
-            comb_idx,
-            comb_lp,
-            ap_idx,
-        ) = _laser_hold_core(
-            source,
-            out,
-            buf,
-            length,
-            pos,
-            lp_state,
-            lp_a,
-            comb_bufs,
-            comb_idx,
-            comb_lp,
-            comb_fb,
-            comb_damp,
-            ap_x,
-            ap_y,
-            ap_idx,
-            ap_g,
-            wet_gain,
-            gain,
-            infade_left,
-            infade_total,
-            release_left,
-            release_total,
-            release,
-        )
+        core = _laser_hold_core_fast()
+        if core is not None:
+            comb_idx = np.array(self._laser_comb_idx, dtype=np.int64)
+            comb_lp = np.array(self._laser_comb_lp, dtype=np.float32)
+            ap_idx = np.array(self._laser_ap_idx, dtype=np.int64)
+            (
+                pos,
+                lp_state,
+                gain,
+                infade_left,
+                release_left,
+                comb_idx,
+                comb_lp,
+                ap_idx,
+            ) = core(
+                source,
+                out,
+                buf,
+                length,
+                pos,
+                lp_state,
+                lp_a,
+                comb_bufs,
+                comb_idx,
+                comb_lp,
+                comb_fb,
+                comb_damp,
+                ap_x,
+                ap_y,
+                ap_idx,
+                ap_g,
+                wet_gain,
+                gain,
+                infade_left,
+                infade_total,
+                release_left,
+                release_total,
+                release,
+            )
+            self._laser_comb_idx = [int(x) for x in comb_idx]
+            self._laser_comb_lp = [_ftz(np.float32(x)) for x in comb_lp]
+            self._laser_ap_idx = [int(x) for x in ap_idx]
+        else:
+            comb_idx = list(self._laser_comb_idx)
+            comb_lp = list(self._laser_comb_lp)
+            ap_idx = list(self._laser_ap_idx)
+            (
+                pos,
+                lp_state,
+                gain,
+                infade_left,
+                release_left,
+                comb_idx,
+                comb_lp,
+                ap_idx,
+            ) = _laser_hold_core_py(
+                source,
+                out,
+                buf,
+                length,
+                pos,
+                lp_state,
+                lp_a,
+                comb_bufs,
+                comb_idx,
+                comb_lp,
+                comb_fb,
+                comb_damp,
+                ap_x,
+                ap_y,
+                ap_idx,
+                ap_g,
+                wet_gain,
+                gain,
+                infade_left,
+                infade_total,
+                release_left,
+                release_total,
+                release,
+            )
+            self._laser_comb_idx = [int(x) for x in comb_idx]
+            self._laser_comb_lp = [_ftz(np.float32(x)) for x in comb_lp]
+            self._laser_ap_idx = [int(x) for x in ap_idx]
         self._crowd_sus_pos = int(pos)
         self._laser_lp = _ftz(np.float32(lp_state))
         self._laser_gain = _ftz(np.float32(gain))
         self._laser_infade_left = int(infade_left)
         self._laser_release_left = int(release_left)
-        self._laser_comb_idx = [int(x) for x in comb_idx]
-        self._laser_comb_lp = [_ftz(np.float32(x)) for x in comb_lp]
-        self._laser_ap_idx = [int(x) for x in ap_idx]
         if release and release_left <= 0:
             self._laser_state = "capture"
             self._crowd_sus_looping = False
@@ -3930,6 +4120,8 @@ class AmpSession:
         amp.samplerate = rate
         amp.pending.retarget_for_blocksize(blocksize)
         amp.obs_pending.retarget_for_blocksize(blocksize)
+        print(f"LASER hold render: {laser_render_backend_label()}", flush=True)
+        warmup_laser_numba(blocksize=blocksize, rate=rate)
         use_duplex = (
             not _is_windows()
             and pw_sink

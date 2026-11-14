@@ -11,24 +11,24 @@ Local web control panel for `direct_alsa_guitar_amp_fast.py` — same DSP engine
 
 ## Install
 
-From the repo root:
+On Kali, Debian, Ubuntu, and other **PEP 668** systems, do not use bare `pip install` against system Python. Use the project virtualenv instead:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-amp-ui.txt
+sudo apt install -y python3-venv libportaudio2
+bash scripts/install-linux.sh
 ```
+
+That creates `.venv` in the repo and installs `requirements-amp-ui.txt` plus optional `requirements-amp-ui-fast.txt` (numba) when a wheel is available for your Python version.
 
 ## Run the UI
 
 From the **repo root** (must contain `guitar_amp_engine.py` and `amp_ui/`):
 
 ```bash
-sudo apt install -y libportaudio2   # required or the server exits immediately
-pip install -r requirements-amp-ui.txt
-python3 -m amp_ui
-# or: bash scripts/start-amp-ui.sh
+bash scripts/start-amp-ui.sh
 ```
+
+The start script creates or reuses `.venv`, installs missing deps there, then runs the server. No manual `pip install` on system Python is required.
 
 Open **http://127.0.0.1:8790/** in a browser **on the same machine** while the terminal stays open.
 
@@ -154,9 +154,9 @@ The same notes are in `amp_ui/README.md`, next to the signal-path writeup.
 Cloud Agent VMs typically have **no real ALSA hardware**. You can still verify imports and that the server binds:
 
 ```bash
-pip install -r requirements-amp-ui.txt
-python3 -c "from guitar_amp_engine import FastAmp; print('engine ok')"
-python3 amp_ui/server.py   # then curl http://127.0.0.1:8790/api/status
+bash scripts/install-linux.sh
+.venv/bin/python -c "from guitar_amp_engine import FastAmp; print('engine ok')"
+bash scripts/start-amp-ui.sh   # then curl http://127.0.0.1:8790/api/status
 ```
 
 Starting the amp in cloud will fail at device open unless a virtual audio device exists — use your local Kali/Linux machine for live guitar.

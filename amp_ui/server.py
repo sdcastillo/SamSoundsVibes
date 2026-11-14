@@ -38,7 +38,7 @@ try:
     from fastapi.staticfiles import StaticFiles
     import uvicorn
 except ImportError as error:
-    print("Install amp UI deps: pip install -r requirements-amp-ui.txt", file=sys.stderr)
+    print("Install amp UI deps: bash scripts/install-linux.sh  (or scripts/start-amp-ui.sh)", file=sys.stderr)
     raise SystemExit(1) from error
 
 if str(REPO_ROOT) not in sys.path:

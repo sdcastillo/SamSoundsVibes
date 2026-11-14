@@ -14,6 +14,18 @@ The gesture vocabulary is natural communication, not bot commands — the physic
 
 The public landing page is `/music` (https://www.predictiveInsightsAI.com/music when that host points at this app). The Guitar Controller page (natural gesture vocabulary, full map, and screenshots) is `/music/guitar-controller`. The download page is `/download`. Linux works today. A Windows MVP works via WASAPI; macOS is not supported yet.
 
+### Linux (Kali / Debian / PEP 668)
+
+System Python is often **externally managed** — bare `pip install -r requirements-amp-ui.txt` will fail. Use the project venv:
+
+```bash
+sudo apt install -y python3-venv libportaudio2
+bash scripts/install-linux.sh
+bash scripts/start-amp-ui.sh
+```
+
+`start-amp-ui.sh` reuses `.venv` and installs deps there. Optional **numba** (`requirements-amp-ui-fast.txt`) speeds Cathedral-class LASER presets; without it the amp still runs on the Python path.
+
 ### Windows MVP
 
 Install Python 3 dependencies into `.venv` from the repo root in PowerShell:

@@ -10,10 +10,27 @@ if [[ ! -f "$ROOT/guitar_amp_engine.py" ]]; then
   exit 1
 fi
 
-if ! python3 -c "import fastapi, uvicorn, sounddevice, numpy" 2>/dev/null; then
-  echo "Installing Python deps…"
-  python3 -m pip install -r requirements-amp-ui.txt
-fi
+VENV="$ROOT/.venv"
+PY="$VENV/bin/python"
+
+ensure_venv() {
+  if [[ ! -d "$VENV" ]]; then
+    echo "Creating project virtualenv at $VENV …"
+    python3 -m venv "$VENV"
+  fi
+  if ! "$PY" -c "import fastapi, uvicorn, sounddevice, numpy" 2>/dev/null; then
+    echo "Installing amp UI dependencies into .venv …"
+    "$PY" -m pip install -U pip
+    "$PY" -m pip install -r "$ROOT/requirements-amp-ui.txt"
+    if "$PY" -m pip install -r "$ROOT/requirements-amp-ui-fast.txt" 2>/dev/null; then
+      echo "Optional numba installed (faster Cathedral-class LASER presets)."
+    else
+      echo "Optional numba not installed; LASER presets use the Python path (still works)."
+    fi
+  fi
+}
+
+ensure_venv
 
 HOST="${AMP_UI_HOST:-127.0.0.1}"
 PORT="${AMP_UI_PORT:-8790}"
@@ -21,4 +38,4 @@ PORT="${AMP_UI_PORT:-8790}"
 echo "Starting server on http://${HOST}:${PORT}/ (Tailscale peers: use this machine's Tailscale IP)"
 echo "iPhone Crowd Fx is http://${HOST}:${PORT}/crowd on this same server"
 echo "Start on the page also starts the guitar controller, and Stop stops both."
-exec python3 -m amp_ui --host "$HOST" --port "$PORT"
+exec "$PY" -m amp_ui --host "$HOST" --port "$PORT"
