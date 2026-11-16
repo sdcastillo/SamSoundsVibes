@@ -30,9 +30,14 @@ cd SamSoundsVibes
 bash scripts/install-linux.sh</pre>
           <p>What it does: checks for <code>python3</code>. If <code>python3-pip</code> or <code>libportaudio2</code> is missing, it prints the <code>apt-get</code> line and stops, instead of asking for root itself. When those packages are present and <code>requirements-amp-ui.txt</code> is in the repo, it installs the Python dependencies with <code>pip --user</code>. Then it prints the next step: <code>bash scripts/start-amp-ui.sh</code>. It does not install Windows or macOS.</p>
         </article>
-        <article class="platform is-off">
-          <h3>Windows</h3>
-          <button type="button" disabled>Not supported yet</button>
+        <article class="platform">
+          <h3>Windows <span class="badge">MVP</span></h3>
+          <p>Python 3.9 or newer, then from the repo root in PowerShell:</p>
+          <pre>git clone https://github.com/sdcastillo/SamSoundsVibes
+cd SamSoundsVibes
+powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
+scripts\start-amp-ui.bat</pre>
+          <p>Playback uses WASAPI, then WDM-KS, DirectSound, or MME. PipeWire sinks, the OBS <code>processed_guitar</code> tap, and background-music mixing stay on Linux. Guitar-to-text cues need an optional clone of <code>neural_guitar_controller</code> next to this repo.</p>
         </article>
         <article class="platform is-off">
           <h3>macOS</h3>
@@ -47,7 +52,7 @@ bash scripts/install-linux.sh</pre>
         <li>Plug the guitar into the interface instrument input.</li>
         <li>Turn direct monitor off on the interface.</li>
         <li>Run the amp with <code>bash scripts/start-amp-ui.sh</code> and open the page it prints.</li>
-        <li>Choose headphones or another playback device. Headphones are what you hear when the system default sink is the headset and you leave <code>output_device</code> and <code>pw_sink</code> empty. Set <code>pw_sink</code> to a PipeWire sink name to use that sink. Set <code>output_device</code> and leave <code>pw_sink</code> empty to play straight to that ALSA device.</li>
+        <li>Choose headphones or another playback device. On Linux, headphones are what you hear when the system default sink is the headset and you leave <code>output_device</code> and <code>pw_sink</code> empty. Set <code>pw_sink</code> to a PipeWire sink name to use that sink. Set <code>output_device</code> and leave <code>pw_sink</code> empty to play straight to that ALSA device. On Windows, leave those fields empty and the amp uses the default WASAPI output.</li>
       </ol>
       <p>The guitar input tried first is a Focusrite Scarlett Solo. If that interface is not plugged in, the amp uses the first class-compliant USB input whose name matches a common interface. The Scarlett Solo is the one that has been tested. The other names are best-effort.</p>
       <p>Run <code>bash scripts/start-amp-ui.sh</code>, open the amp page, and press Start — that also starts the guitar-to-text controller. Tick “Type gestures at my cursor” on the amp page if cues should be typed where the cursor is; otherwise cues only appear on the page or go to the webhook.</p>
