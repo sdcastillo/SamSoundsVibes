@@ -5,3 +5,6 @@ __pycache__/
 amp_ui/recordings/
 amp_ui/video_takes/
 .venv/
+*.egg-info/
+build/
+dist/

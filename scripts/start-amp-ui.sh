@@ -6,7 +6,7 @@ cd "$ROOT"
 
 if [[ ! -f "$ROOT/guitar_amp_engine.py" ]]; then
   echo "Missing guitar_amp_engine.py in $ROOT" >&2
-  echo "Checkout branch cursor/browser-amp-ui-97ad or merge PR #2." >&2
+  echo "Run ./install.sh from this folder first." >&2
   exit 1
 fi
 

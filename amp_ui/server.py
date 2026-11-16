@@ -18,7 +18,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parent
 STATIC = ROOT / "static"
-SITE = REPO_ROOT / "site"
+
+
+def _resolve_site(repo_root: Path) -> Path:
+    """Checkout ``site/`` when present, else the copy shipped in the wheel."""
+    checkout = repo_root / "site"
+    if (checkout / "index.html").is_file():
+        return checkout
+    packaged = repo_root / "samsoundsvibes_data" / "site"
+    if (packaged / "index.html").is_file():
+        return packaged
+    return checkout
+
+
+SITE = _resolve_site(REPO_ROOT)
 RECORDINGS = ROOT / "recordings"
 RECORDINGS.mkdir(parents=True, exist_ok=True)
 VIDEO_TAKES = ROOT / "video_takes"
@@ -1069,7 +1082,8 @@ def guitar_controller_page():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-app.mount("/site", StaticFiles(directory=SITE), name="site")
+if SITE.is_dir():
+    app.mount("/site", StaticFiles(directory=SITE), name="site")
 
 
 def main():

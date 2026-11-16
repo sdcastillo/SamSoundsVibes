@@ -15,7 +15,26 @@ from pathlib import Path
 
 import numpy as np
 
-REPO = Path(__file__).resolve().parent
+def _data_root() -> Path:
+    """Directory that contains ``presets/`` and ``irs/``.
+
+    A checkout keeps those folders beside this file. ``pip install`` also
+    ships a copy inside the ``samsoundsvibes_data`` package.
+    """
+    here = Path(__file__).resolve().parent
+    if (here / "presets" / "factory.json").is_file():
+        return here
+    packaged = here / "samsoundsvibes_data"
+    if (packaged / "presets" / "factory.json").is_file():
+        return packaged
+    try:
+        import samsoundsvibes_data
+    except ImportError:
+        return here
+    return Path(samsoundsvibes_data.__file__).resolve().parent
+
+
+REPO = _data_root()
 FACTORY_PATH = REPO / "presets" / "factory.json"
 SIGNATURE_PATH = REPO / "presets" / "signature.json"
 IR_DIR = REPO / "irs"

@@ -1,0 +1,20 @@
+include pyproject.toml
+include setup.py
+include requirements-amp-ui.txt
+include requirements-amp-ui.lock
+include install.sh
+include LICENSE
+include README.md
+include guitar_amp_engine.py
+include amp_presets.py
+include direct_alsa_guitar_amp_fast.py
+include POD*
+recursive-include amp_ui *.py *.md *.js
+recursive-include amp_ui/static *
+recursive-include presets *
+recursive-include irs *
+recursive-include site *
+include *.pgb
+recursive-include samsoundsvibes_data *
+recursive-include scripts *.sh *.py
+recursive-include docs *.md
