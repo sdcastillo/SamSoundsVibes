@@ -184,25 +184,6 @@ People can send money to support Sam Castillo's work through the Predictive Mode
 
 [Predictive Model](https://checkout.stripe.com/c/pay/prctbl_1Spf8VALClB2KATRct5jYX21/prctblitm_ToGphThftXGMCr#fidkdWxOYHwnPyd1blppbHNgWjA0V0BMTm9ESUZpRzdORFFXNTdjQzFDRmtXa1Bwa2hKd2AwUVJJNkdvQ19uXERURHMxMVc9UnNVSlRRbDdKM1JmRnRCPXJUNUxPV1VUS09LbVxhcUg0aWA3NTVvdjdTQW9gQid4JSUl)
 
-## Connect
-
-- [X](https://x.com/SamCast65215624)
-- [YouTube](https://www.youtube.com/@predictiveanalyst)
-- [YouTube Music](https://www.youtube.com/@GUILDSOUNDVIBES)
-- [Instagram](https://www.instagram.com/_sam_d_c_)
-- [Instagram](https://www.instagram.com/futuroinsight/)
-- [Facebook](https://www.facebook.com/SamSoundsVibes)
-- [Facebook](https://www.facebook.com/profile.php?id=100094642779092)
-- [LinkedIn](https://www.linkedin.com/in/samdcastillo)
-- [GitHub](https://github.com/sdcastillo)
-- [Bluesky](https://bsky.app/profile/supersam7.bsky.social)
-- [Substack](https://substack.com/@predictiveanalyst)
-- [SoundCloud](https://soundcloud.com/lonestarriot)
-- Website: https://www.predictiveinsightsai.com
-- RPubs: https://rpubs.com/samdcastillo
-- About page: https://sdcastillo.github.io/about
-- This project on GitHub Pages: https://sdcastillo.github.io/SamSoundsVibes/
-- Music site: https://sam-sounds-vibes.pages.dev/
 
 ## Other projects
 
