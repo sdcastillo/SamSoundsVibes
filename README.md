@@ -76,11 +76,9 @@ When you code with vibes in mind, you're thinking about:
 
 ---
 
-## 🚀 Building Sam Sounds with Lovable
+## 🚀 Building with Care
 
-### The Creation Story
-
-This website was built using **[Lovable](https://lovable.dev)**, an AI-powered design and development tool that embodies the principles of vibe coding. Lovable allowed me to translate the abstract concept of "vibes" into a tangible, beautiful digital experience.
+This website was built using a suite of tools and software tools.  This started with chat GPT, the chatbot, lovable.dev, the agentic coding agent, Cursor Pro, the software dev platform, then X AI bought Cursor and Grok Bot merged to create a super-intelligent platform.  By divine providence, I had already been building with these platforms so the merge was a major boost to my productivity.  This wasn't luck, it was careful choices of tools aimed at the future of engineering.  I always stay in the loop, Human in the Loop, I'm the pilot and AI is my co-pilot.  
 
 ### How Lovable Enabled Vibe Coding
 
