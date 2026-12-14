@@ -1,0 +1,131 @@
+{
+  "setlist": "Acoustic",
+  "source": "SamSoundsVibes acoustic rigs",
+  "presets": [
+    {
+      "slot": 300,
+      "name": "Chris Tomlin Worship Strum",
+      "amp": "Acoustic Clean",
+      "cab": "Martin D-18 IR",
+      "chain": "Bright dreadnought strum + dotted-eighth delay + light chorus",
+      "category": "Acoustic",
+      "play": {
+        "drive": 0.8,
+        "noise_gate": 0.06,
+        "bass": 0.46,
+        "mid": 0.5,
+        "treble": 0.62,
+        "presence": 0.58,
+        "delay_ms": 375,
+        "feedback": 0.35,
+        "mix": 0.22,
+        "chorus_mix": 0.15,
+        "ir": "D18V2_48k.wav",
+        "ir_mix": 1.0,
+        "low_cut": 90.0,
+        "high_cut": 12000.0,
+        "volume": 1.5
+      }
+    },
+    {
+      "slot": 301,
+      "name": "Clapton Unplugged",
+      "amp": "Acoustic Warm",
+      "cab": "Martin 017 IR",
+      "chain": "Warm dry fingerpicked tone + tiny room",
+      "category": "Acoustic",
+      "play": {
+        "drive": 0.4,
+        "noise_gate": 0.05,
+        "bass": 0.52,
+        "mid": 0.62,
+        "treble": 0.4,
+        "presence": 0.36,
+        "delay_ms": 90,
+        "feedback": 0.12,
+        "mix": 0.08,
+        "chorus_mix": 0.0,
+        "ir": "IR_017_48k.wav",
+        "ir_mix": 1.0,
+        "low_cut": 85.0,
+        "high_cut": 9000.0,
+        "volume": 1.5
+      }
+    },
+    {
+      "slot": 302,
+      "name": "Taylor Swift Strum",
+      "amp": "Acoustic Bright",
+      "cab": "Gibson LG-2 / SJ IR",
+      "chain": "Open bright strum + subtle chorus + short plate",
+      "category": "Acoustic",
+      "play": {
+        "drive": 0.6,
+        "noise_gate": 0.06,
+        "bass": 0.42,
+        "mid": 0.48,
+        "treble": 0.66,
+        "presence": 0.62,
+        "delay_ms": 160,
+        "feedback": 0.22,
+        "mix": 0.18,
+        "chorus_mix": 0.2,
+        "ir": "IR_Gibson_50sLG2_or_SJ_48k_CSM.wav",
+        "ir_mix": 1.0,
+        "low_cut": 100.0,
+        "high_cut": 13000.0,
+        "volume": 1.5
+      }
+    },
+    {
+      "slot": 303,
+      "name": "Fingerstyle Intimate",
+      "amp": "Acoustic Detail",
+      "cab": "Martin 017 Schatten IR",
+      "chain": "Detailed quiet fingerstyle, no delay",
+      "category": "Acoustic",
+      "play": {
+        "drive": 0.3,
+        "noise_gate": 0.08,
+        "bass": 0.5,
+        "mid": 0.5,
+        "treble": 0.5,
+        "presence": 0.45,
+        "delay_ms": 380,
+        "feedback": 0.1,
+        "mix": 0.0,
+        "chorus_mix": 0.0,
+        "ir": "IR_Martin 017 Schatten HFN_bip44100_CSM.wav",
+        "ir_mix": 1.0,
+        "low_cut": 80.0,
+        "high_cut": 11000.0,
+        "volume": 1.5
+      }
+    },
+    {
+      "slot": 304,
+      "name": "Gibson Vintage Folk",
+      "amp": "Acoustic Round",
+      "cab": "Gibson LG-2 IR",
+      "chain": "Round mids + slapback",
+      "category": "Acoustic",
+      "play": {
+        "drive": 0.7,
+        "noise_gate": 0.06,
+        "bass": 0.5,
+        "mid": 0.6,
+        "treble": 0.42,
+        "presence": 0.4,
+        "delay_ms": 120,
+        "feedback": 0.15,
+        "mix": 0.14,
+        "chorus_mix": 0.0,
+        "ir": "IR_Gibson_LG2_element_v5_MFFQ.wav",
+        "ir_mix": 1.0,
+        "low_cut": 90.0,
+        "high_cut": 9500.0,
+        "volume": 1.5
+      }
+    }
+  ]
+}
