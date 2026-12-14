@@ -1,0 +1,29 @@
+name: apply-ui-upgrades
+on:
+  push:
+    branches: [ui-learning-upgrades]
+    paths: ['tools/patches/**', '.github/workflows/apply-ui-upgrades.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Apply patches
+        run: |
+          for p in move_staff_lab add_harmonic_minor add_notation_content reorganize_pedalboard; do
+            python3 tools/patches/$p.py || echo "$p skipped or failed"
+          done
+          find amp_ui -name '*.bak' -delete
+      - name: Commit changes
+        run: |
+          git config user.name "perplexity-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add amp_ui
+          git diff --cached --quiet || git commit -m "UI: Staff Lab up front, harmonic minor, more notation levels and scales, pedalboard layout"
+          git push
