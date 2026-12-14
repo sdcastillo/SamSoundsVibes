@@ -223,6 +223,8 @@
           "Minor pentatonic plus the flat 5. Use that note as a short bend or a passing tone into the 5th. It is a color, not a note to sit on over a minor v chord."),
         item("natural-minor", name + " natural minor (Aeolian)", [0, 2, 3, 5, 7, 8, 10],
           "The full minor scale. The flat 6 matches a minor iv chord. Over a major V, that flat 6 is a flat 9, so aim it at the iv and the bVI."),
+        item("harmonic-minor", name + " harmonic minor", [0, 2, 3, 5, 7, 8, 11],
+          "Natural minor with the 7th raised a half step. That raised 7th is the 3rd of the major V chord, so it is the scale for the V7 to i cadence. The step from the flat 6 up to the raised 7 is an augmented second (three frets), which gives the exotic, classical sound."),
         item("dorian", name + " Dorian", [0, 2, 3, 5, 7, 9, 10],
           "Natural minor with a raised 6th. It fits when the IV chord is major. It clashes with a minor iv, because the raised 6th and that chord's flat 3rd are the same pitch class fighting each other."),
       ];

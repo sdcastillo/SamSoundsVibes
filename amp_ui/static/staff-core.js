@@ -197,6 +197,42 @@
       notes: naturalsBetween(45, 76),
       tip: "Fret 12 is the open string an octave up. Above the top line (F), each ledger line adds a third: A, C, E.",
     },
+    {
+      id: "e-a-strings",
+      title: "7 · Low E and A strings (frets 0-5)",
+      notes: naturalsBetween(40, 50),
+      tip: "Bass-side strings. These notes sit below the staff, and the lowest ones hang on ledger lines.",
+    },
+    {
+      id: "d-g-strings",
+      title: "8 · D and G strings (frets 0-5)",
+      notes: naturalsBetween(50, 60),
+      tip: "The middle strings. Open G sits on the second line of the staff; B is the middle line.",
+    },
+    {
+      id: "b-e-strings",
+      title: "9 · B and high e strings",
+      notes: naturalsBetween(59, 69),
+      tip: "The treble-side strings. Learn each string's open note first.",
+    },
+    {
+      id: "sharp-keys",
+      title: "10 · Sharp keys: F♯, C♯, G♯",
+      notes: ["F#2", "G#2", "C#3", "F#3", "G#3", "C#4", "F#4", "C#5"],
+      tip: "Order of sharps: F C G D A E B. A sharp in the key signature applies to every note of that name.",
+    },
+    {
+      id: "flat-keys",
+      title: "11 · Flat keys: B♭, E♭, A♭",
+      notes: ["Eb2", "Ab2", "Bb2", "Eb3", "Ab3", "Bb3", "Eb4", "Bb4"],
+      tip: "Order of flats: B E A D G C F, the sharps backward. A flat lowers the note one fret.",
+    },
+    {
+      id: "above-staff",
+      title: "12 · Above the staff (high e, frets 8-12)",
+      notes: naturalsBetween(72, 76),
+      tip: "Ledger lines above the staff: each one adds a third. All of these are on the high e string, frets 8, 10, 12.",
+    },
   ];
 
   function upAndDown(names) {
@@ -234,6 +270,72 @@
       notes: upAndDown(["A2", "C3", "D3", "E3", "G3", "A3", "C4", "D4", "E4", "G4", "A4", "C5"]),
       frets: [5, 8],
       tip: "Index finger on fret 5, ring or pinky on frets 7\u20138. Same box as the Practice tab.",
+    },
+    {
+      id: "a-harmonic-minor",
+      title: "A harmonic minor, first position",
+      notes: upAndDown(["A2", "B2", "C3", "D3", "E3", "F3", "G#3", "A3"]),
+      tip: "A natural minor with the 7th raised: G♯ instead of G. The step from F up to G♯ is three half steps (an augmented second), which gives it the dramatic sound.",
+    },
+    {
+      id: "e-harmonic-minor",
+      title: "E harmonic minor, open position",
+      notes: upAndDown(["E2", "F#2", "G2", "A2", "B2", "C3", "D#3", "E3"]),
+      tip: "Open low E up to the D string: the raised 7th is D♯ (D string, fret 1). The leading tone wants to resolve up to E.",
+    },
+    {
+      id: "a-natural-minor",
+      title: "A natural minor, first position",
+      notes: upAndDown(["A2", "B2", "C3", "D3", "E3", "F3", "G3", "A3"]),
+      tip: "The relative minor of C major: the same notes as C major, starting on A.",
+    },
+    {
+      id: "e-natural-minor",
+      title: "E natural minor, open position",
+      notes: upAndDown(["E2", "F#2", "G2", "A2", "B2", "C3", "D3", "E3"]),
+      tip: "One sharp, F♯, the same as G major. Starts on the open low E string.",
+    },
+    {
+      id: "f-major",
+      title: "F major, first position",
+      notes: upAndDown(["F2", "G2", "A2", "Bb2", "C3", "D3", "E3", "F3"]),
+      tip: "One flat: B♭. Play it on the A string, 1st fret.",
+    },
+    {
+      id: "c-major-pent",
+      title: "C major pentatonic, first position",
+      notes: upAndDown(["C3", "D3", "E3", "G3", "A3", "C4"]),
+      tip: "Major scale without the 4th and 7th. Bright and open: country and classic rock.",
+    },
+    {
+      id: "g-major-pent",
+      title: "G major pentatonic, open position",
+      notes: upAndDown(["G2", "A2", "B2", "D3", "E3", "G3"]),
+      tip: "Five notes on the low strings with open E, A, D and G close at hand.",
+    },
+    {
+      id: "a-blues",
+      title: "A blues scale, first position",
+      notes: upAndDown(["A2", "C3", "D3", "Eb3", "E3", "G3", "A3"]),
+      tip: "Minor pentatonic plus the flat 5 (E♭): the blue note. Play it as a passing tone into E.",
+    },
+    {
+      id: "e-blues",
+      title: "E blues scale, open position",
+      notes: upAndDown(["E2", "G2", "A2", "Bb2", "B2", "D3", "E3"]),
+      tip: "E minor pentatonic with the blue note, B♭, between A and B.",
+    },
+    {
+      id: "d-dorian",
+      title: "D Dorian, first position",
+      notes: upAndDown(["D3", "E3", "F3", "G3", "A3", "B3", "C4", "D4"]),
+      tip: "The white notes from D to D. Minor with a raised 6th (B natural): the Santana and funk sound.",
+    },
+    {
+      id: "a-mixolydian",
+      title: "A Mixolydian, first position",
+      notes: upAndDown(["A2", "B2", "C#3", "D3", "E3", "F#3", "G3", "A3"]),
+      tip: "A major with a flat 7 (G natural). The classic dominant-chord scale for rock and blues rock.",
     },
     {
       id: "spider",
