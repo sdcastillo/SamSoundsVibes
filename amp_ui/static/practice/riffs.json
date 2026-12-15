@@ -5,7 +5,7 @@
     "paradise-road": {
       "tone": {
         "slot": 17,
-        "name": "Essex A30",
+        "name": "Essex A130",
         "overrides": {
           "delay_ms": 319,
           "feedback": 0.28,
@@ -19,7 +19,7 @@
           "kind": "riff",
           "title": "Picked verse pattern",
           "tip": "Same picked shape as Staff Lab Paradise Road: root on the A string, then open G, B string, G again. One bar per chord.",
-          "tab": "A3q G0q B1q G0q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | D3q D2q G0q B1q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | D3q D2q G0q B1q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | E3q D0q G0q B1q | D3q D2q G0q B1q | E3q D0q G0q B0q | E0q E1q G0q B0q | A0q G0q A3q G0q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | D3q D2q G0q B1q | A0q G0q B1q G0q | D3q D2q G0q B1q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | E3q D0q G0q B0q | D3q D2q G0q B1q | E3q D0q G0q B1q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | D3q D2q G0q B1q | A3q G0q B1q G0q | E3q D0q G0q B0q | A0q G0q B1q G0q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q | A3q G0q B1q G0q | E3q D0q G0q B0q"
+          "tab": "E0q G0q B0q G0q | E0q G0q B0q G0q | A0q G0q B1q G0q | A0q G0q B1q G0q |E0q G0q B0q G0q | E0q G0q B0q G0q | D0q G0q B0q G0q | D0q G0q B0q G0q |"
         },
         {
           "id": "lead",
