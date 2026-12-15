@@ -139,7 +139,11 @@ def _wav_name(blob: bytes) -> str:
 
 
 def read_wav_mono(path: Path) -> np.ndarray:
-    """Return one mono float32 channel from a PCM16 or float32 wav."""
+    """Return one mono float32 channel from a wav.
+
+    Reads 8/16/24/32-bit PCM and 32/64-bit float, including files that use
+    the WAVE_FORMAT_EXTENSIBLE header.
+    """
     with path.open("rb") as handle:
         blob = handle.read()
     if blob[:4] != b"RIFF" or blob[8:12] != b"WAVE":
@@ -154,21 +158,37 @@ def read_wav_mono(path: Path) -> np.ndarray:
         body = blob[pos + 8 : pos + 8 + size]
         if chunk_id == b"fmt " and len(body) >= 16:
             audio_format, channels, rate, _byte_rate, _align, bits = struct.unpack_from("<HHIIHH", body, 0)
-        elif chunk_id == b"data":
+            if audio_format == 0xFFFE and len(body) >= 26:
+                # Extensible header: the real format code is the first two bytes of the sub-format GUID.
+                audio_format = struct.unpack_from("<H", body, 24)[0]
+        elif chunk_id == b"data" and data is None:
             data = body
         pos += 8 + size + (size & 1)
     if data is None or audio_format is None:
         raise ValueError(f"Wav is missing fmt or data: {path.name}")
+    channels = max(1, int(channels or 1))
     if audio_format == 3 and bits == 32:
-        samples = np.frombuffer(data, dtype="<f4").astype(np.float32, copy=True)
+        samples = np.frombuffer(data[: len(data) // 4 * 4], dtype="<f4").astype(np.float32, copy=True)
+    elif audio_format == 3 and bits == 64:
+        samples = np.frombuffer(data[: len(data) // 8 * 8], dtype="<f8").astype(np.float32)
     elif audio_format == 1 and bits == 16:
-        samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / np.float32(32768.0)
+        samples = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype(np.float32) / np.float32(32768.0)
     elif audio_format == 1 and bits == 24:
-        raise ValueError(f"24-bit wav is not used by these IRs: {path.name}")
+        raw = np.frombuffer(data[: len(data) // 3 * 3], dtype=np.uint8).reshape(-1, 3).astype(np.int32)
+        value = raw[:, 0] | (raw[:, 1] << 8) | (raw[:, 2] << 16)
+        value = (value ^ 0x800000) - 0x800000
+        samples = value.astype(np.float32) / np.float32(8388608.0)
+    elif audio_format == 1 and bits == 32:
+        samples = np.frombuffer(data[: len(data) // 4 * 4], dtype="<i4").astype(np.float32) / np.float32(2147483648.0)
+    elif audio_format == 1 and bits == 8:
+        samples = (np.frombuffer(data, dtype=np.uint8).astype(np.float32) - np.float32(128.0)) / np.float32(128.0)
     else:
         raise ValueError(f"Unsupported wav {path.name}: format={audio_format} bits={bits}")
     if channels > 1:
-        samples = samples.reshape(-1, channels)[:, 0].copy()
+        usable = samples.size // channels * channels
+        samples = samples[:usable].reshape(-1, channels)[:, 0].copy()
+    if samples.size == 0:
+        raise ValueError(f"Wav has no audio data: {path.name}")
     if rate and rate != 48000 and samples.size:
         # POD Go IRs are 48 kHz. Resample with linear interpolation if one is not.
         length = int(round(samples.size * 48000 / float(rate)))
