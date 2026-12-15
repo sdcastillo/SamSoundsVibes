@@ -21,6 +21,9 @@
   let ws = null;
   let paramTimer = null;
   let touchingCrowdOctave = false;
+  let irPending = null;
+  let irPendingUntil = 0;
+  let ampRunning = false;
 
   function showError(message) {
     if (!message) {
@@ -95,7 +98,13 @@
         label.textContent = formatParam(name, params[name]);
       }
     });
-    if (params.ir !== undefined) {
+    let keepIr = false;
+    if (irPending !== null) {
+      if (params.ir === irPending) irPending = null;
+      else if (!ampRunning || Date.now() < irPendingUntil) keepIr = true;
+      else irPending = null;
+    }
+    if (params.ir !== undefined && !keepIr) {
       const ir = document.querySelector("#ir");
       if (ir) ir.value = params.ir;
     }
@@ -393,6 +402,7 @@
 
   function applyStatus(status) {
     const running = status && status.running;
+    ampRunning = !!running;
     runState.textContent = running ? "Running" : "Stopped";
     runState.className = "pill " + (running ? "running" : "stopped");
     startBtn.disabled = running;
@@ -620,6 +630,7 @@
       body: JSON.stringify(request),
     })
       .then(function (data) {
+        irPending = null;
         if (data.params) {
           toneExtra.low_cut = data.params.low_cut;
           toneExtra.high_cut = data.params.high_cut;
@@ -706,6 +717,8 @@
         mix.value = "1";
       }
       if (!irSelect.value && mix) mix.value = "0";
+      irPending = irSelect.value;
+      irPendingUntil = Date.now() + 3000;
       readParams();
       clearTimeout(paramTimer);
       paramTimer = setTimeout(pushParams, 40);
